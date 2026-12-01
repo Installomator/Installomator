@@ -353,7 +353,7 @@ if [[ $(/usr/bin/arch) == "arm64" ]]; then
     fi
 fi
 VERSION="10.10"
-VERSIONDATE="2026-11-26"
+VERSIONDATE="2026-12-01"
 
 # MARK: Functions
 
@@ -2397,7 +2397,7 @@ appautopatch4)
     appNewVersion="$(getJSONValue "$aapDetails" "build")"
     versionKey="CFBundleVersion"
     downloadURL="$(getJSONValue "$aapDetails" "url")"
-    expectedTeamID="6GBSVT64FS"
+    expectedTeamID="VRP7YQ5V7J"
     blockingProcesses=( NONE )
     ;;
 appcleaner)
@@ -7126,11 +7126,10 @@ izotopeproductportal)
 jabradirect)
     name="Jabra Direct"
     type="pkgInDmg"
-    # packageID="com.jabra.directonline"
     versionKey="CFBundleVersion"
-    downloadURL="https://jabraxpressonlineprdstor.blob.core.windows.net/jdo/JabraDirectSetup.dmg"
-    #appNewVersion=$(curl -fs https://www.jabra.com/Support/release-notes/release-note-jabra-direct | grep -oe "Release version:.*[0-9.]*<" | head -1 | cut -d ">" -f2 | cut -d "<" -f1 | sed 's/ //g')
-    appNewVersion=$(curl -fs "https://jabraexpressonlinejdo.jabra.com/jdo/jdo.json" | grep -i MacVersion | cut -d '"' -f4)
+    jabraJSON=$(curl -fs "https://jabraexpressonlinejdo.jabra.com/jdo/jdo.json")
+    downloadURL=$(getJSONValue "$jabraJSON" "MacDownload")
+    appNewVersion=$(getJSONValue "$jabraJSON" "MacVersion")
     expectedTeamID="55LV32M29R"
     ;;
 jamfcheck)
@@ -11135,7 +11134,7 @@ renew)
 resiliosynchome)
     name="Resilio Sync"
     type="dmg"
-    downloadURL="https://download-cdn.resilio.com/stable/osx/Resilio-Sync.dmg"
+    downloadURL="https://download-cdn.resilio.com/stable/mac/osx/0/Resilio-Sync.dmg"
     expectedTeamID="2953Z5SZSK"
     ;;
 resolumearena)
