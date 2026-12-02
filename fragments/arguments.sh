@@ -112,7 +112,7 @@ if [[ -z $versionKey ]]; then
 fi
 
 # get current user
-currentUser=$(scutil <<< "show State:/Users/ConsoleUser" | awk '/Name :/ { print $3 }')
+currentUser=$(stat -f "%Su" /dev/console)
 
 # NOTE: check for root
 if [[ "$(whoami)" != "root" && "$DEBUG" -eq 0 ]]; then
