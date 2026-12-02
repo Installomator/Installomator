@@ -329,6 +329,7 @@ checkRunningProcesses() {
                     # Process names are matching between pgrep and lsappinfo
                     processKillName=$x
                     processQuitName=$x
+                    printlog "Process $x found via both pgrep and lsappinfo"
                 elif pgrep -xq "$x"; then
                     # Process was found via pgrep. Determine the quit name
                     processKillName=$x
@@ -336,17 +337,16 @@ checkRunningProcesses() {
                     # Get the PID that pgrep found
                     processID=$(pgrep -x "$x")
 
-                    # Find the app using the PID in lsappinfo
-                    foundApp=$(lsappinfo find pid=$processID)
-
                     # Get the process name
-                    processQuitName=$(lsappinfo info $foundApp -only name | cut -d= -f2 | tr -d '"')
+                    processQuitName=$(lsappinfo info "$processID" -only name | cut -d= -f2 | tr -d '"')
+                    printlog "Process $x found via pgrep, quit name determined as $processQuitName"
                 else
                     # Process was found via lsappinfo. Determine the kill name
                     processQuitName=$x
 
                     # Get the executable name
-                    processKillName=$(lsappinfo info "Code" -only executablepath | cut -d= -f2 | tr -d '"' | grep -o "[^/]*$")
+                    processKillName=$(lsappinfo info "$x" -only executablepath | cut -d= -f2 | tr -d '"' | grep -o "[^/]*$")
+                    printlog "Process $x found via lsappinfo, kill name determined as $processKillName"
                 fi
 
                 case $BLOCKING_PROCESS_ACTION in
