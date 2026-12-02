@@ -309,6 +309,15 @@ getAppVersion() {
     fi
 }
 
+getAppInfo() {
+    # determine logged in user id
+    loggedInUser=$(stat -f "%Su" /dev/console)
+    loggedInUserID=$(id -u "$loggedInUser")
+
+    # call lsappinfo with args as user
+    launchctl asuser "$loggedInUserID" /usr/bin/lsappinfo "$@"
+}
+
 checkRunningProcesses() {
     # don't check in DEBUG mode 1
     if [[ $DEBUG -eq 1 ]]; then
@@ -320,12 +329,12 @@ checkRunningProcesses() {
     for i in {1..4}; do
         countedProcesses=0
         for x in ${blockingProcesses}; do
-            if pgrep -xq "$x" || [[ $(lsappinfo info "$x") ]]; then
+            if pgrep -xq "$x" || [[ $(getAppInfo info "$x") ]]; then
                 printlog "found blocking process $x"
                 appClosed=1
 
                 # Find the correct process name to use
-                if pgrep -xq "$x" && [[ $(lsappinfo info "$x") ]]; then
+                if pgrep -xq "$x" && [[ $(getAppInfo info "$x") ]]; then
                     # Process names are matching between pgrep and lsappinfo
                     processKillName=$x
                     processQuitName=$x
@@ -338,14 +347,14 @@ checkRunningProcesses() {
                     processID=$(pgrep -x "$x")
 
                     # Get the process name
-                    processQuitName=$(lsappinfo info "$processID" -only name | cut -d= -f2 | tr -d '"')
+                    processQuitName=$(getAppInfo info "$processID" -only name | cut -d= -f2 | tr -d '"')
                     printlog "Process $x found via pgrep, quit name determined as $processQuitName"
                 else
                     # Process was found via lsappinfo. Determine the kill name
                     processQuitName=$x
 
                     # Get the executable name
-                    processKillName=$(lsappinfo info "$x" -only executablepath | cut -d= -f2 | tr -d '"' | grep -o "[^/]*$")
+                    processKillName=$(getAppInfo info "$x" -only executablepath | cut -d= -f2 | tr -d '"' | grep -o "[^/]*$")
                     printlog "Process $x found via lsappinfo, kill name determined as $processKillName"
                 fi
 
