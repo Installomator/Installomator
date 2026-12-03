@@ -273,6 +273,7 @@ codemeter
 coderunner
 codex
 colourcontrastanalyser
+comet
 comfyui
 commandpost
 conductor
@@ -376,6 +377,7 @@ eclipsetemurin25
 eclipsetemurin8
 ecosiabrowser
 editready
+edits
 editshare-connect
 editshare-flowstory
 egnyte
@@ -424,6 +426,7 @@ filemakerpro20
 filemakerpro21
 filemakerpro22
 filemakerpro26
+fileopen
 filmlab
 finalcutprocontent
 finaldraft11
@@ -471,6 +474,7 @@ gather2
 gathertown
 gdevelop
 geneiousprime
+genesyscloud
 gentilhomme
 gephi
 gfxcardstatus
@@ -519,6 +523,7 @@ granola
 graphicconverter10
 grasshopper
 grokbot
+grokbuild
 grooveomnidialerenterpriseedition
 guardianbrowser
 guardlydata
@@ -552,7 +557,6 @@ hyper
 i1profiler
 ibarcoder
 ibmaspera
-ibmasperaconnect
 ibmdatashift
 ibmnotifier
 ice
@@ -647,6 +651,7 @@ kap
 karabinerelements
 kdrive
 keepassxc
+keepercommander
 keeperpasswordmanager
 keepingyouawake
 keka
@@ -671,6 +676,7 @@ korgsoftwarepass
 krisp
 krita
 labchartreader8
+labellive
 lastpass
 lastpassdesktop
 latexit
@@ -1232,6 +1238,7 @@ thinlincclient
 thirdpartypatcher
 thonny
 thoriumreader
+threatdragon
 thunderbird
 thunderbird_intl
 thunderbirdesr
@@ -1258,6 +1265,7 @@ torbrowser
 tortalk_en
 tortalk_se
 touchdesigner
+tourboxconsole
 tower
 transfer
 transmit5
