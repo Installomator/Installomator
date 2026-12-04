@@ -353,7 +353,7 @@ if [[ $(/usr/bin/arch) == "arm64" ]]; then
     fi
 fi
 VERSION="10.10"
-VERSIONDATE="2026-12-03"
+VERSIONDATE="2026-12-04"
 
 # MARK: Functions
 
@@ -5005,7 +5005,7 @@ eastwestplay)
 easyfind)
     name="EasyFind"
     type="zip"
-    downloadURL="$(curl -fs "https://www.devontechnologies.com/apps/freeware" | grep -o "http.*download.*.zip" | grep -i easyfind)"
+    downloadURL="$(curl -fs "https://www.devontechnologies.com/apps/freeware/easyfind" | grep -o "'https:\/\/download\.devontechnologies\.com\/download\/freeware\/easyfind\/[0-9\.]*\/EasyFind\.app\.zip'" | tr -d "'")"
     appNewVersion="$(echo $downloadURL | sed -E 's/.*\/([0-9.]*)\/.*/\1/g')"
     expectedTeamID="679S2QUWR8"
     ;;
@@ -5273,6 +5273,14 @@ elgatostreamdeck)
     appNewVersion=$(curl -fsI "https://gc-updates.elgato.com/mac/sd-update/final/download-website.php" | grep -i ^location | sed -E 's/.*Stream_Deck_([0-9.]*).pkg/\1/g' | sed 's/\.[^.]*//3')
     expectedTeamID="Y93VXCB8Q5"
     blockingProcesses=( "Stream Deck" )
+    ;;
+elgatostudio)
+    name="Elgato Studio"
+    type="dmg"
+    elgatoXML=$(curl -fsL "https://gc-updates.elgato.com/mac/estm-update/final/feed-manual.xml")
+    appNewVersion=$(echo "$elgatoXML" | xpath '(//item/enclosure/@*[local-name()="shortVersionString"])[1]' 2>/dev/null | cut -d '"' -f 2)
+    downloadURL=$(echo "$elgatoXML" | xpath '(//item/enclosure/@url)[1]' 2>/dev/null | cut -d '"' -f 2)
+    expectedTeamID="Y93VXCB8Q5"
     ;;
 emacs)
     name="Emacs"
@@ -8137,6 +8145,30 @@ lmstudio)
     fi
     expectedTeamID="D65G88RHWN"
     ;;
+lockdownbrowser)
+    name="LockDown Browser"
+    type="pkgInZip"
+    [[ "$institutionID" =~ ^[0-9]+$ ]] || cleanupAndExit 89 "lockdownbrowser requires a numeric institutionID argument, e.g. institutionID=123456789" ERROR
+    ldbInfo=$(curl -fs "https://downloads.respondus.com/patches/cmacldb/standard/stdinfo.htm") || cleanupAndExit 50 "Could not retrieve LockDown Browser version information." ERROR
+    ldbBuild=""
+    ldbURL=""
+    while read -r ldbLine; do
+        ldbEntry=$(awk -F'[<>]' '{print $3}' <<< "$ldbLine")
+        ldbMinOS=$(cut -d ',' -f1 <<< "$ldbEntry")
+        ldbAvailBuild=$(cut -d ',' -f5 <<< "$ldbEntry")
+        ldbAvailable=$(cut -d ',' -f8 <<< "$ldbEntry")
+        ldbProvidedURL=$(cut -d ',' -f10 <<< "$ldbEntry")
+        if [[ "$ldbAvailable" == "1" ]] && is-at-least "$ldbMinOS" "$installedOSversion" && { [[ -z "$ldbBuild" ]] || ! is-at-least "$ldbAvailBuild" "$ldbBuild"; }; then
+            ldbBuild="$ldbAvailBuild"
+            ldbURL="${${ldbProvidedURL//\"/}/\{instid\}/$institutionID}"
+        fi
+    done < <(grep -E '<osauto>|<osmanual>' <<< "$ldbInfo")
+    [[ -n "$ldbBuild" && -n "$ldbURL" ]] || cleanupAndExit 15 "No LockDown Browser build available for macOS $installedOSversion." ERROR
+    downloadURL="${ldbURL/#http:/https:}"
+    appNewVersion="$ldbBuild"
+    versionKey="CFBundleVersion"
+    expectedTeamID="8CA6NAN723"
+    ;;
 logitechghub|\
 logighub)
     name="Logi G-HUB"
@@ -9743,7 +9775,7 @@ nodejs)
     name="nodejs"
     type="pkg"
     packageID="org.nodejs.node.pkg"
-    appNewVersion=$(getJSONValue "$(curl -fsL https://nodejs.org/dist/index.json)" "[0].version")
+    appNewVersion=$(getJSONValue "$(curl -fsL https://nodejs.org/dist/index.json)" "filter(x => !x.version.includes('-') && x.files.includes('osx-x64-pkg'))[0].version")
     downloadURL="https://nodejs.org/dist/${appNewVersion}/node-${appNewVersion}.pkg"
     expectedTeamID="HX7739G8FX"
     blockingProcesses=( NONE )
@@ -13106,7 +13138,17 @@ toonboomstoryboardpro2027)
     expectedTeamID="U5LPYJSPQ3"
     blockingProcesses=( "Storyboard Pro" )
     ;;
-topazgigapixel|\
+topazgigapixel)
+    name="Topaz Gigapixel"
+    type="pkg"
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/gigapixelstudio/latest/mac/full")
+    else
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/gigapixelstudio/latest/mac/intel/full")
+    fi
+    appNewVersion=$(sed -nE 's#.*/TopazGigapixel-([0-9]+(\.[0-9]+)+)-(arm64|x86_64)\.pkg$#\1#p' <<< "$downloadURL")
+    expectedTeamID="3G3JE37ZHF"
+    ;;
 topazgigapixelai)
     name="Topaz Gigapixel AI"
     type="pkg"
@@ -13116,7 +13158,17 @@ topazgigapixelai)
     appNewVersion=$(grep -oi "[0-9].*[0-9]" <<< $archiveName)
     expectedTeamID="3G3JE37ZHF"
     ;;
-topazphoto|\
+topazphoto)
+    name="Topaz Photo"
+    type="pkg"
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/photostudio/latest/mac/full")
+    else
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/photostudio/latest/mac/intel/full")
+    fi
+    appNewVersion=$(sed -nE 's#.*/TopazPhoto-([0-9]+(\.[0-9]+)+)-(arm64|x86_64)\.pkg$#\1#p' <<< "$downloadURL")
+    expectedTeamID="3G3JE37ZHF"
+    ;;
 topazphotoai)
     name="Topaz Photo AI"
     type="pkg"
@@ -13125,7 +13177,13 @@ topazphotoai)
     appNewVersion=$(grep -oi "[0-9].*[0-9]" <<< $archiveName)
     expectedTeamID="3G3JE37ZHF"
     ;;
-topazvideo|\
+topazvideo)
+    name="Topaz Video"
+    type="pkg"
+    downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/videostudio/latest/mac/full")
+    appNewVersion=$(sed -nE 's#.*/TopazVideo-([0-9]+(\.[0-9]+)+)\.pkg$#\1#p' <<< "$downloadURL")
+    expectedTeamID="3G3JE37ZHF"
+    ;;
 topazvideoai)
     name="Topaz Video AI"
     type="dmg"
@@ -13133,7 +13191,6 @@ topazvideoai)
     appNewVersion=$(curl -fsIL "$downloadURL" | awk 'BEGIN{IGNORECASE=1}/^location:/{gsub("\r",""); print $2}' | tail -n 1 | sed -E 's#.*/TopazVideoAI-([0-9]+(\.[0-9]+)+)\.dmg$#\1#')
     expectedTeamID="3G3JE37ZHF"
     ;;
-    
 tophat)
     name="tophat"
     type="zip"
@@ -14338,27 +14395,27 @@ zulujdk13)
     name="Zulu JDK 13"
     type="pkgInDmg"
     packageID="com.azulsystems.zulu.13"
-    if [[ $(arch) == i386 ]]; then
-        downloadURL=https://cdn.azul.com/zulu/bin/$(curl -fs "https://cdn.azul.com/zulu/bin/" | grep -Eio '">zulu13.*ca-jdk13.*x64.dmg(.*)' | cut -c3- | sed 's/<\/a>//' | sed -E 's/([0-9.]*)M//' | awk '{print $2 $1}' | sort | cut -c11- | tail -1)
-    elif [[ $(arch) == arm64 ]]; then
-        downloadURL=https://cdn.azul.com/zulu/bin/$(curl -fs "https://cdn.azul.com/zulu/bin/" | grep -Eio '">zulu13.*ca-jdk13.*aarch64.dmg(.*)' | cut -c3- | sed 's/<\/a>//' | sed -E 's/([0-9.]*)M//' | awk '{print $2 $1}' | sort | cut -c11- | tail -1)
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=13&os=macos&arch=arm&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
+    else
+        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=13&os=macos&arch=x86&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
     fi
+    appNewVersion=$(echo "$downloadURL" | sed -E 's|.*/zulu([0-9]+\.[0-9]+)\.([0-9]+)-ca-jdk13.*|\1+\2|')
     expectedTeamID="TDTHCUPYFR"
-    appCustomVersion(){ java -version 2>&1 | grep Runtime | awk '{print $4}' | sed -e "s/.*Zulu//" | cut -d '-' -f 1 | sed -e "s/+/\./" }
-    appNewVersion=$(echo "$downloadURL" | cut -d "-" -f 1 | sed -e "s/.*zulu//") # Cannot be compared to anything
+    blockingProcesses=( NONE )
     ;;
 zulujdk15)
     name="Zulu JDK 15"
     type="pkgInDmg"
     packageID="com.azulsystems.zulu.15"
-    if [[ $(arch) == i386 ]]; then
-        downloadURL=https://cdn.azul.com/zulu/bin/$(curl -fs "https://cdn.azul.com/zulu/bin/" | grep -Eio '">zulu15.*ca-jdk15.*x64.dmg(.*)' | cut -c3- | sed 's/<\/a>//' | sed -E 's/([0-9.]*)M//' | awk '{print $2 $1}' | sort | cut -c11- | tail -1)
-    elif [[ $(arch) == arm64 ]]; then
-        downloadURL=https://cdn.azul.com/zulu/bin/$(curl -fs "https://cdn.azul.com/zulu/bin/" | grep -Eio '">zulu15.*ca-jdk15.*aarch64.dmg(.*)' | cut -c3- | sed 's/<\/a>//' | sed -E 's/([0-9.]*)M//' | awk '{print $2 $1}' | sort | cut -c11- | tail -1)
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=15&os=macos&arch=arm&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
+    else
+        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=15&os=macos&arch=x86&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
     fi
+    appNewVersion=$(echo "$downloadURL" | sed -E 's|.*/zulu([0-9]+\.[0-9]+)\.([0-9]+)-ca-jdk15.*|\1+\2|')
     expectedTeamID="TDTHCUPYFR"
-    appCustomVersion(){ java -version 2>&1 | grep Runtime | awk '{print $4}' | sed -e "s/.*Zulu//" | cut -d '-' -f 1 | sed -e "s/+/\./" }
-    appNewVersion=$(echo "$downloadURL" | cut -d "-" -f 1 | sed -e "s/.*zulu//") # Cannot be compared to anything
+    blockingProcesses=( NONE )
     ;;
 zulujdk17)
     name="Zulu JDK 17"
