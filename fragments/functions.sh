@@ -151,6 +151,17 @@ deduplicatelogs() {
     done <<< "$loginput"
 }
 
+# Adds the GITHUBAPI token to every request to api.github.com, including labels that call the API directly.
+# githubAUTH is only set once arguments.sh has verified the token, because GitHub rejects requests with an
+# invalid token (401) instead of answering them unauthenticated.
+curl() {
+    if [[ -n ${githubAUTH[*]} && "$*" == *api.github.com* ]]; then
+        command curl "${githubAUTH[@]}" "$@"
+    else
+        command curl "$@"
+    fi
+}
+
 # will get the latest release download from a github repo
 downloadURLFromGit() { # $1 git user name, $2 git repo name
     gitusername=${1?:"no git user name"}
@@ -187,12 +198,18 @@ downloadURLFromGit() { # $1 git user name, $2 git repo name
 
 versionFromGit() {
     # credit: Søren Theilgaard (@theilgaard)
+    # GITHUBAPI idea: Richard Smith (@wakco)
     # $1 git user name, $2 git repo name
     gitusername=${1?:"no git user name"}
     gitreponame=${2?:"no git repo name"}
 
     #appNewVersion=$(curl -L --silent --fail "https://api.github.com/repos/$gitusername/$gitreponame/releases/latest" | grep tag_name | cut -d '"' -f 4 | sed 's/[^0-9\.]//g')
-    appNewVersion=$(curl -sLI "https://github.com/$gitusername/$gitreponame/releases/latest" | grep -i "^location" | tr "/" "\n" | tail -1 | sed 's/[^0-9\.]//g')
+    if [[ -n ${githubAUTH[*]} ]]; then
+        # authenticated API request, not subject to the unauthenticated rate limit
+        appNewVersion=$(curl -sfL "https://api.github.com/repos/$gitusername/$gitreponame/releases/latest" | awk -F '"' '/"tag_name"/ { print $4; exit }' | sed 's/[^0-9\.]//g')
+    else
+        appNewVersion=$(curl -sLI "https://github.com/$gitusername/$gitreponame/releases/latest" | grep -i "^location" | tr "/" "\n" | tail -1 | sed 's/[^0-9\.]//g')
+    fi
     if [ -z "$appNewVersion" ]; then
         printlog "could not retrieve version number for $gitusername/$gitreponame" WARN
         appNewVersion=""
