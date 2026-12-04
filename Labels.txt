@@ -389,6 +389,7 @@ element
 elevate24
 elgatocamerahub
 elgatostreamdeck
+elgatostudio
 emacs
 emdash
 enpass
@@ -701,6 +702,7 @@ linearmouse
 littlekeebo
 livereplayer
 lmstudio
+lockdownbrowser
 logighub
 logioptions
 logitechghub
