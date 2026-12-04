@@ -1,9 +1,11 @@
-topazphoto|\
-topazphotoai)
-    name="Topaz Photo AI"
+topazphoto)
+    name="Topaz Photo"
     type="pkg"
-    downloadURL="https://topazlabs.com/d/photo/latest/mac/full"
-    archiveName=$(curl -fsIL $downloadURL | grep -i ^location | awk -F "/" '{print $NF}' | tr -d '\r\n')
-    appNewVersion=$(grep -oi "[0-9].*[0-9]" <<< $archiveName)
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/photostudio/latest/mac/full")
+    else
+        downloadURL=$(curl -fsIL -o /dev/null -w "%{url_effective}" "https://topazlabs.com/d/photostudio/latest/mac/intel/full")
+    fi
+    appNewVersion=$(sed -nE 's#.*/TopazPhoto-([0-9]+(\.[0-9]+)+)-(arm64|x86_64)\.pkg$#\1#p' <<< "$downloadURL")
     expectedTeamID="3G3JE37ZHF"
     ;;
