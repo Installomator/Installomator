@@ -35,10 +35,6 @@ if [[ $label == "version" ]]; then
 fi
 
 # MARK: reading rest of the arguments
-# Arguments are evaluated here, before the GITHUBAPI token is checked below, and one can already call
-# downloadURLFromGit or versionFromGit (e.g. with valuesfromarguments). Unset, "${githubAUTH[@]}" becomes
-# an empty argument that curl rejects; empty, it expands to nothing and the request runs unauthenticated.
-githubAUTH=()
 argumentsArray=()
 while [[ -n $1 ]]; do
     if [[ $1 =~ ".*\=.*" ]]; then
@@ -117,7 +113,8 @@ githubAUTH=()
 if [[ -n $GITHUBAPI ]]; then
     githubAUTH=( -H "Authorization: Bearer $GITHUBAPI" )
     # requests to the rate_limit endpoint do not count against the rate limit
-    githubHeaders=$(curl -s -D - -o /dev/null "${githubAUTH[@]}" "https://api.github.com/rate_limit" | tr -d '\r')
+    # command bypasses the curl() override in functions.sh, which would add the header a second time
+    githubHeaders=$(command curl -s -D - -o /dev/null "${githubAUTH[@]}" "https://api.github.com/rate_limit" | tr -d '\r')
     if [[ $(echo "$githubHeaders" | head -1) != *" 200"* ]]; then
         printlog "GITHUBAPI token could not be verified ($(echo "$githubHeaders" | head -1)), continuing without it" WARN
         githubAUTH=()
