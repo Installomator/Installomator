@@ -1,13 +1,12 @@
 openvpnconnectv3)
     name="OpenVPN Connect"
-    type="pkgInDmg"
+    type="pkg"
     if [[ $(arch) == "arm64" ]]; then
-        pkgName="OpenVPN_Connect_[0-9_()]*_arm64_Installer_signed.pkg"
-    elif [[ $(arch) == "i386" ]]; then
-        pkgName="OpenVPN_Connect_[0-9_()]*_x86_64_Installer_signed.pkg"
+        downloadURL="https://openvpn.net/downloads/openvpn-connect-v3-macos-arm64.pkg"
+    else
+        downloadURL="https://openvpn.net/downloads/openvpn-connect-v3-macos-x86_64.pkg"
     fi
-    downloadURL="https://openvpn.net/downloads/openvpn-connect-v3-macos.dmg"
-    appNewVersion=$(curl -sI "${downloadURL}" | awk -F'openvpn-connect-|_' '/^[Ll]ocation:/{print $2}' | cut -d'.' -f1-3)
     curlOptions=( -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.1 Safari/605.1.15" )
+    appNewVersion=$(curl -fsIL "${curlOptions[@]}" -o /dev/null -w '%{url_effective}' "${downloadURL}" | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | tail -1)
     expectedTeamID="ACV7L3WCD8"
     ;;
