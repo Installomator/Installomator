@@ -31,8 +31,8 @@ lsagent)
     #  --agentkey <agentkey>                       Cloud Relay Authentication Key (Optional)
     #                                              Default: 
     type="dmg"
-    downloadURL="https://content.lansweeper.com/lsagent-mac/"
-    appNewVersion="$(curl -fsIL "$downloadURL" | grep -i "^location:" | tail -n 1 | tr -d '\r' | cut -w -f2 | sed -nE 's/.*_([0-9]+(\.[0-9]+)+)\.dmg.*/\1/p')"
+    downloadURL=$(curl -fsIL -o /dev/null -w '%{url_effective}' "https://content.lansweeper.com/lsagent-mac/")
+    appNewVersion=$(printf '%s\n' "$downloadURL" | sed -nE 's|.*/LsAgent-osx-x64_([0-9]+(\.[0-9]+)+)[.]dmg$|\1|p')
     appCustomVersion() {
         if [[ -f "/Applications/LansweeperAgent/LsAgent.ini" ]]; then
             awk -F'=' '/^[[:space:]]*Version[[:space:]]*=/{gsub(/\r|[[:space:]]/, "", $2); print $2; exit}' "/Applications/LansweeperAgent/LsAgent.ini"
@@ -40,24 +40,15 @@ lsagent)
     }
     installerTool="LsAgent-osx-x64.app"
     CLIInstaller="LsAgent-osx-x64.app/Contents/MacOS/installbuilder.sh"
-    if [[ -z $lsagentPort ]]; then
-        lsagentPort=9524
-    fi
-    if [[ -z $lsagentMode ]]; then
-        lsagentMode="osx"
-    fi
-    if [[ -z $lsagentLanguage ]]; then
-        lsagentLanguage="en"
-    fi
     if [[ -z $lsagentServer && -z $lsagentKey ]]; then
         cleanupAndExit 89 "This label requires more parameters: lsagentServer and/or lsagentKey is required. Optional parameters include: lsagentPort, lsagentMode, and lsagentLanguage\nSee /Volumes/LsAgent/LsAgent-osx-x64.app/Contents/MacOS/installbuilder.sh --help" ERROR
     fi
-    CLIArguments=( --mode $lsagentMode --installer-language $lsagentLanguage )
+    CLIArguments=( --mode "${lsagentMode:-unattended}" --installer-language "${lsagentLanguage:-en}" )
     if [[ -n $lsagentServer ]]; then
-        CLIArguments+=( --server $lsagentServer --port $lsagentPort )
+        CLIArguments+=( --server "$lsagentServer" --port "${lsagentPort:-9524}" )
     fi
     if [[ -n $lsagentKey ]]; then
-        CLIArguments+=( --agentkey $lsagentKey )
+        CLIArguments+=( --agentkey "$lsagentKey" )
     fi
     expectedTeamID="65LX6K7CBA"
     ;;
