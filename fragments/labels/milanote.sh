@@ -1,8 +1,8 @@
 milanote)
     name="Milanote"
     type="dmg"
-    milanoteFilename=$(curl -fsSL "https://milanote-app-releases.s3.amazonaws.com/latest-mac.yml" | awk '/^path:/ {print $2; exit}')
-    appNewVersion=$(curl -fsSL "https://milanote-app-releases.s3.amazonaws.com/latest-mac.yml" | awk '/^version:/ {print $2; exit}')
-    downloadURL="https://milanote-app-releases.s3.amazonaws.com/{milanoteFilename}.dmg"
+    milanoteFeed=$(curl -fsL "https://milanote-app-releases.s3.amazonaws.com/latest-mac.yml")
+    downloadURL=$(printf '%s\n' "$milanoteFeed" | sed -nE 's|^[[:space:]]*-[[:space:]]*url:[[:space:]]*([^[:space:]]+\.dmg)[[:space:]]*$|https://milanote-app-releases.s3.amazonaws.com/\1|p' | head -1)
+    appNewVersion=$(printf '%s\n' "$milanoteFeed" | sed -nE 's|^version:[[:space:]]*([0-9.]+)[[:space:]]*$|\1|p' | head -1)
     expectedTeamID="9T9DP69Z4A"
     ;;
