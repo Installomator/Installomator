@@ -1,4 +1,4 @@
-git)
+pymol)
     name="PyMOL"
     type="dmg"
     if [[ $(arch) == "arm64" ]]; then
