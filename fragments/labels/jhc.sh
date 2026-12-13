@@ -1,4 +1,5 @@
-jhc)
+jhc|\
+jamfhelperconstructor)
     name="jhc"
     type="zip"
     downloadURL="$(downloadURLFromGit BIG-RAT jhc)"
