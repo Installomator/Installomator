@@ -168,6 +168,7 @@ browserosaurus
 browserstacklocal
 bruno
 bugdom
+bundle
 burpsuitecommunityedition
 burpsuiteprofessional
 busycal
@@ -273,6 +274,7 @@ codemeter
 coderunner
 codex
 colourcontrastanalyser
+comet
 comfyui
 commandpost
 conductor
@@ -376,6 +378,7 @@ eclipsetemurin25
 eclipsetemurin8
 ecosiabrowser
 editready
+edits
 editshare-connect
 editshare-flowstory
 egnyte
@@ -387,6 +390,7 @@ element
 elevate24
 elgatocamerahub
 elgatostreamdeck
+elgatostudio
 emacs
 emdash
 enpass
@@ -424,6 +428,7 @@ filemakerpro20
 filemakerpro21
 filemakerpro22
 filemakerpro26
+fileopen
 filmlab
 finalcutprocontent
 finaldraft11
@@ -471,6 +476,7 @@ gather2
 gathertown
 gdevelop
 geneiousprime
+genesyscloud
 gentilhomme
 gephi
 gfxcardstatus
@@ -519,6 +525,7 @@ granola
 graphicconverter10
 grasshopper
 grokbot
+grokbuild
 grooveomnidialerenterpriseedition
 guardianbrowser
 guardlydata
@@ -552,7 +559,6 @@ hyper
 i1profiler
 ibarcoder
 ibmaspera
-ibmasperaconnect
 ibmdatashift
 ibmnotifier
 ice
@@ -598,6 +604,7 @@ itsycal
 izotopeproductportal
 jabradirect
 jamf-cli
+jamfblueshift
 jamfcheck
 jamfcli
 jamfconnect
@@ -605,6 +612,7 @@ jamfconnectconfiguration
 jamfconnectlaunchagent
 jamfconnectlogin
 jamfcpr
+jamfhelperconstructor
 jamfmigrator
 jamfpppcutility
 jamfprintermanager
@@ -612,6 +620,7 @@ jamfpssoutility
 jamfreenroller
 jamfsetupchecklist
 jamfsetupmanager
+jamfsync
 jamie
 jamovi
 jasp
@@ -634,6 +643,7 @@ jetbrainsrider
 jetbrainsrubymine
 jetbrainstoolbox
 jetbrainswebstorm
+jhc
 jitsimeet
 joplin
 jre8
@@ -641,12 +651,14 @@ jumpcloudpasswordmanager
 jumpdesktop
 jumper
 jupyterlab
+kage
 kaleidoscope
 kalturacapture
 kap
 karabinerelements
 kdrive
 keepassxc
+keepercommander
 keeperpasswordmanager
 keepingyouawake
 keka
@@ -662,6 +674,7 @@ kilobat
 kimplusclientmodul
 kiro
 kirocli
+klakk
 klokki
 knime
 knockknock
@@ -671,6 +684,7 @@ korgsoftwarepass
 krisp
 krita
 labchartreader8
+labellive
 lastpass
 lastpassdesktop
 latexit
@@ -678,6 +692,7 @@ launchbar
 launchcontrol
 lcadvancedvpnclient
 ledgerwallet
+leexi
 lens
 levelscreenrecorder
 lexarrecoverytool
@@ -695,6 +710,7 @@ linearmouse
 littlekeebo
 livereplayer
 lmstudio
+lockdownbrowser
 logighub
 logioptions
 logitechghub
@@ -811,6 +827,7 @@ microsoftword
 microsoftwordreset
 midimonitor
 mightymike
+milanote
 mindmanager
 minecraftedu
 miniconda
@@ -914,6 +931,7 @@ opencodedesktop
 openeid
 openlens
 openrefine
+openvideodownloader
 openvpnconnect
 openvpnconnectv3
 openworkenterprise
@@ -1006,6 +1024,7 @@ qgisltr
 qlab
 qualified
 quarto
+qubaviewer
 quickbooksonline
 r
 radiosilence
@@ -1093,10 +1112,12 @@ sfsymbols
 shield
 shotcut
 shottr
+shutterencoder
 sidekick
 sigil
 signal
 signiantapp
+signiantapp2
 silentknight3
 silnite
 sipgateclinq
@@ -1109,6 +1130,7 @@ sketchup2026
 skim
 slab
 slack
+slashtype
 slido
 sloth
 smartgit
@@ -1123,6 +1145,7 @@ snagit2023
 snagit2024
 snagit2025
 snagit2026
+snapapp
 snapgene
 snapgeneviewer
 snowflakecoco
@@ -1173,9 +1196,11 @@ sumb
 sunsama
 supercollider
 superhuman
+superlogicalrex
 superwhisper
 supportapp
 surfdrive
+surfstage
 suspiciouspackage
 swiftdialog
 swiftpkgcli
@@ -1232,6 +1257,7 @@ thinlincclient
 thirdpartypatcher
 thonny
 thoriumreader
+threatdragon
 thunderbird
 thunderbird_intl
 thunderbirdesr
@@ -1258,6 +1284,7 @@ torbrowser
 tortalk_en
 tortalk_se
 touchdesigner
+tourboxconsole
 tower
 transfer
 transmit5
