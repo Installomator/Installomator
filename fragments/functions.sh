@@ -338,14 +338,14 @@ checkRunningProcesses() {
                     processID=$(pgrep -x "$x")
 
                     # Get the process name
-                    processQuitName=$(runAsUser lsappinfo info "$processID" -only name | cut -d= -f2 | tr -d '"')
+                    processQuitName=$(runAsUser lsappinfo info "$processID" | head -n 1 |cut -d'"' -f2)
                     printlog "Process $x found via pgrep, quit name determined as $processQuitName"
                 else
                     # Process was found via lsappinfo. Determine the kill name
                     processQuitName=$x
 
                     # Get the executable name
-                    processKillName=$(runAsUser lsappinfo info "$x" -only executablepath | cut -d= -f2 | tr -d '"' | grep -o "[^/]*$")
+                    processKillName=$(runAsUser lsappinfo info "$x" | head -n 4 | tail -n 1 | cut -d= -f2 | tr -d '"' | grep -o "[^/]*$")
                     printlog "Process $x found via lsappinfo, kill name determined as $processKillName"
                 fi
 
