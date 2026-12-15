@@ -168,6 +168,7 @@ browserosaurus
 browserstacklocal
 bruno
 bugdom
+bundle
 burpsuitecommunityedition
 burpsuiteprofessional
 busycal
@@ -603,6 +604,7 @@ itsycal
 izotopeproductportal
 jabradirect
 jamf-cli
+jamfblueshift
 jamfcheck
 jamfcli
 jamfconnect
@@ -610,6 +612,7 @@ jamfconnectconfiguration
 jamfconnectlaunchagent
 jamfconnectlogin
 jamfcpr
+jamfhelperconstructor
 jamfmigrator
 jamfpppcutility
 jamfprintermanager
@@ -617,6 +620,7 @@ jamfpssoutility
 jamfreenroller
 jamfsetupchecklist
 jamfsetupmanager
+jamfsync
 jamie
 jamovi
 jasp
@@ -639,6 +643,7 @@ jetbrainsrider
 jetbrainsrubymine
 jetbrainstoolbox
 jetbrainswebstorm
+jhc
 jitsimeet
 joplin
 jre8
@@ -646,6 +651,7 @@ jumpcloudpasswordmanager
 jumpdesktop
 jumper
 jupyterlab
+kage
 kaleidoscope
 kalturacapture
 kap
@@ -668,6 +674,7 @@ kilobat
 kimplusclientmodul
 kiro
 kirocli
+klakk
 klokki
 knime
 knockknock
@@ -685,6 +692,7 @@ launchbar
 launchcontrol
 lcadvancedvpnclient
 ledgerwallet
+leexi
 lens
 levelscreenrecorder
 lexarrecoverytool
@@ -819,6 +827,7 @@ microsoftword
 microsoftwordreset
 midimonitor
 mightymike
+milanote
 mindmanager
 minecraftedu
 miniconda
@@ -922,6 +931,7 @@ opencodedesktop
 openeid
 openlens
 openrefine
+openvideodownloader
 openvpnconnect
 openvpnconnectv3
 openworkenterprise
@@ -1014,6 +1024,7 @@ qgisltr
 qlab
 qualified
 quarto
+qubaviewer
 quickbooksonline
 r
 radiosilence
@@ -1101,10 +1112,12 @@ sfsymbols
 shield
 shotcut
 shottr
+shutterencoder
 sidekick
 sigil
 signal
 signiantapp
+signiantapp2
 silentknight3
 silnite
 sipgateclinq
@@ -1117,6 +1130,7 @@ sketchup2026
 skim
 slab
 slack
+slashtype
 slido
 sloth
 smartgit
@@ -1131,6 +1145,7 @@ snagit2023
 snagit2024
 snagit2025
 snagit2026
+snapapp
 snapgene
 snapgeneviewer
 snowflakecoco
@@ -1181,9 +1196,11 @@ sumb
 sunsama
 supercollider
 superhuman
+superlogicalrex
 superwhisper
 supportapp
 surfdrive
+surfstage
 suspiciouspackage
 swiftdialog
 swiftpkgcli
