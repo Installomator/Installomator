@@ -1,7 +1,7 @@
 nomachine)
     name="NoMachine"
     type="pkgInDmg"
-    downloadURL=$(curl -i -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.1 Safari/605.1.15" https://www.nomachine.com/dwl_nm_bann.php | grep -i location | cut -w -f2 | tr -d '[:cntrl:]')
-    appNewVersion=$(echo $downloadURL | grep -Eo "\d+.\d+.\d+")
+    downloadURL=$(curl -fsL "https://download.nomachine.com/download/?id=117&platform=mac" | sed -nE 's/.*id="link_download" href="(https:\/\/[^"]+\/nomachine-personal-edition_[0-9.]+_[0-9]+\.dmg)".*/\1/p' | head -1)
+    appNewVersion=$(echo "$downloadURL" | sed -nE 's/.*nomachine-personal-edition_([0-9]+\.[0-9]+\.[0-9]+)_[0-9]+\.dmg$/\1/p')
     expectedTeamID="493C5JZAGR"
     ;;
