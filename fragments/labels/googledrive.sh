@@ -1,4 +1,5 @@
 googledrive|\
+googledrivebackupandsync|\
 googledrivefilestream)
     name="Google Drive"
     type="pkgInDmg"
