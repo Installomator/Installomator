@@ -2,7 +2,6 @@ ringcentralapp|\
 ringcentralclassicapp|\
 ringcentralmeetings|\
 ringcentralphone)
-    # credit: Isaac Ordonez, Mann consulting (@mannconsulting)
     name="RingCentral"
     appNewVersion=$(curl -fs https://support.ringcentral.com/gb/en/release-notes/ringex/desktop.html | grep -i -m1 "<div>Version" | sed 's/[^0-9\.]//g')
     appCustomVersion() { defaults read /Applications/RingCentral.app/Contents/Info.plist CFBundleShortVersionString  | cut -c-7 }
