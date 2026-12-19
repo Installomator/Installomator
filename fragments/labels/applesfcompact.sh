@@ -2,6 +2,6 @@ applesfcompact)
     name="San Francisco Compact"
     type="pkgInDmg"
     downloadURL="https://devimages-cdn.apple.com/design/resources/download/SF-Compact.dmg"
-    packageID="com.apple.pkg.SanFranciscoCompact"
+    packageID="com.apple.pkg.SFCompactFonts"
     expectedTeamID="Software Update"
     ;;
