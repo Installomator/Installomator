@@ -658,10 +658,11 @@ installFromPKG() {
         baseArchiveName=$(basename $archiveName)
         expandedPkg="$tmpDir/${baseArchiveName}_pkg"
         pkgutil --expand "$archiveName" "$expandedPkg"
-        appNewVersion=$(cat "$expandedPkg"/Distribution | xpath "string(//installer-gui-script/pkg-ref[@id='$packageID'][@version]/@version)" 2>/dev/null )
+        # Older Distribution files (Azul Zulu, munki, quarto) have installer-script as the root element
+        appNewVersion=$(cat "$expandedPkg"/Distribution | xpath "string((/installer-gui-script|/installer-script)/pkg-ref[@id='$packageID'][@version]/@version)" 2>/dev/null )
         if [[ -z $appNewVersion ]]; then
             # Apple's pkgs use a short pkg-ref id (SFMonoFonts) and give the package ID only in packageIdentifier
-            appNewVersion=$(cat "$expandedPkg"/Distribution | xpath "string(//installer-gui-script/pkg-ref[@id=//pkg-ref[@packageIdentifier='$packageID']/@id][@version]/@version)" 2>/dev/null )
+            appNewVersion=$(cat "$expandedPkg"/Distribution | xpath "string((/installer-gui-script|/installer-script)/pkg-ref[@id=//pkg-ref[@packageIdentifier='$packageID']/@id][@version]/@version)" 2>/dev/null )
         fi
         rm -r "$expandedPkg"
         printlog "Downloaded package $packageID version $appNewVersion"
