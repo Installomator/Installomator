@@ -6,4 +6,3 @@ vernierspectralanalysis)
     downloadURL="https://software-releases.graphicalanalysis.com/sa/mac/release/$(echo "$vernierFeed" | awk '/url:.*\.dmg$/ { print $NF; exit }')"
     expectedTeamID="75WN2B2WR8"
     ;;
-
