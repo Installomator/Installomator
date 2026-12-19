@@ -1,8 +1,7 @@
 calibre)
-    # credit: Drew Diver (@grumpydrew on MacAdmins Slack)
     name="calibre"
     type="dmg"
-    downloadURL=$( curl -fs -o /dev/null -w '%{redirect_url}' "https://calibre-ebook.com/dist/osx" )
-    appNewVersion=$( sed -nE 's|.*/calibre-([0-9.]+)\.dmg$|\1|p' <<< "${downloadURL}" )
+    appNewVersion=$(curl -fsSL "https://calibre-ebook.com/latest-version")
+    downloadURL="https://download.calibre-ebook.com/$appNewVersion/calibre-$appNewVersion.dmg"
     expectedTeamID="NTY7FVCEKP"
     ;;
