@@ -3,7 +3,7 @@ garminexpress)
     blockingProcesses=( "Garmin Express" "Garmin Express Service" )
     type="pkgInDmg"
     downloadURL="https://download.garmin.com/omt/express/GarminExpress.dmg"
-    garminJSON="$(curl -fsL https://support.garmin.com/en-US/\?faq\=4QVp7mKSIA1LDk5fc1OHX8 | grep latest | grep -o "{.*}")"
-    appNewVersion="$(getJSONValue "$garminJSON" "apiData" "faq" "content" | xmllint --html - 2>/dev/null | grep -o "for Mac: .* as" | grep -o "[0-9].*[0-9]").0"
+    garminRequest="{\"ApplicationName\":\"express-mac\",\"CurrentVersion\":\"7.99.9.9\",\"ClientInfo\":{\"OperatingSystemVersion\":\"Version $(sw_vers -productVersion) (Build $(sw_vers -buildVersion))\"}}"
+    appNewVersion="$(curl -fsL -H "Garmin-Client-Platform-Version: $(sw_vers -productVersion | cut -d "." -f1-2)" -H "Content-Type: application/json" --data-raw "$garminRequest" "https://omt.garmin.com/Rce/ProtobufApi/ApplicationService/GetApplicationUpdate" | LC_ALL=C grep -a -o -E '/mac/[0-9.]+/' | head -1 | cut -d "/" -f3)"
     expectedTeamID="72ES32VZUA"
     ;;
