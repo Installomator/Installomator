@@ -1,6 +1,9 @@
 airtable)
     name="Airtable"
-    type="dmg"
-    downloadURL="https://static.airtable.com/download/AirtableInstaller.dmg"
+    type="zip"
+    airtableJSON=$(curl -fsL "https://airtable.com/desktopAppLatestVersion?version=1.0.0&platform=darwin")
+    downloadURL=$(getJSONValue "$airtableJSON" "url")
+    appNewVersion=$(getJSONValue "$airtableJSON" "version")
     expectedTeamID="E22RZMX62E"
     ;;
+
