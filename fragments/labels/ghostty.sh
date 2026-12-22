@@ -1,7 +1,9 @@
 ghostty)
     name="ghostty"
+    appName="Ghostty.app"
     type="dmg"
-    appNewVersion="$(curl -fs "https://ghostty.org/download" | grep -E -io 'href="[^\"]+"' | grep -e "Ghostty.dmg" | awk -F\" '{print$2}' | sed -E 's/.*\/([0-9.]*)\/.*/\1/g')"
-    downloadURL="https://release.files.ghostty.org/$appNewVersion/Ghostty.dmg"
+    ghosttyAppcast="$(curl -fsL "https://release.files.ghostty.org/appcast.xml")"
+    appNewVersion="$(printf '%s' "$ghosttyAppcast" | xpath '(//rss/channel/item)[last()]/sparkle:shortVersionString/text()' 2>/dev/null)"
+    downloadURL="$(printf '%s' "$ghosttyAppcast" | xpath 'string((//rss/channel/item)[last()]/enclosure/@url)' 2>/dev/null)"
     expectedTeamID="24VZTF6M5V"
     ;;
