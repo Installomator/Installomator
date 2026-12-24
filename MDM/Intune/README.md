@@ -27,7 +27,7 @@ Intune's PKG deployment type supports **preinstall** and **postinstall** scripts
 
 | File | Purpose |
 |------|---------|
-| `Intune preinstall.sh` | Main script. Installs Swift Dialog if absent, shows progress UI, runs Installomator. |
+| `Intune preinstall.sh` | Main script. Installs Swift Dialog if absent, shows progress UI, runs Installomator and adds a dock icon afterwards. |
 | `Intune postinstall.sh` | Closes the Swift Dialog window after Intune finishes its dummy-package phase. |
 | `intune_dummy_package.pkg` | A no-payload stub package. Intune requires an actual `.pkg` to deploy; this satisfies that requirement without installing anything. |
 
@@ -45,6 +45,16 @@ installomatorDisplay="Mozilla Firefox"
 
 # Installomator label for the target app
 installomatorLabel="firefoxpkg"
+
+# Add dock icon using Dockutil; 1 = yes, 0 = no.
+addToDock="1"
+
+# Specify the path where the application is installed
+dockutilAppPath="/Applications/Firefox.app"
+
+# If the application icon is alread in the dock, Dockutil replaces it (otherwise the script will fail). It will extract the icon name from the path above, don't edit the 'dockutilAppName' variable)
+dockutilAppName="${${dockutilAppPath#/Applications/}%.app}"
+
 ```
 
 Optionally adjust the icons and Installomator options:

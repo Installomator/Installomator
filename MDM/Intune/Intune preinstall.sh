@@ -16,6 +16,11 @@
 installomatorDisplay="Mozilla Firefox"
 installomatorLabel="firefoxpkg"
 
+# dockutil variables
+addToDock="1" # with dockutil after installation (0 if not)
+dockutilAppPath="/Applications/Firefox.app"
+dockutilAppName="${${dockutilAppPath#/Applications/}%.app}"
+
 appMessage="Installing ${installomatorDisplay}…"
 # Set these to match your desired installation
 
@@ -30,6 +35,7 @@ installomatorPath="/usr/local/Installomator/Installomator.sh"
 dialogPath="/usr/local/bin/dialog"
 dialogApp="/Library/Application Support/Dialog/Dialog.app"
 dialogCommandFile="/var/tmp/dialog.log"
+dockutil="/usr/local/bin/dockutil"
 
 # Note: Using quotes inside the string would break the variable assignment.
 installomatorOptions="DEBUG=0 BLOCKING_PROCESS_ACTION=prompt_user_then_kill REOPEN=yes NOTIFY_DIALOG=1 NOTIFY=silent DIALOG_CMD_FILE=${dialogCommandFile}"
@@ -228,4 +234,52 @@ if [[ $installResult -ne 0 ]]; then
 fi
 
 echo "Installomator completed successfully."
+
+# --- Add to Dock -------------------------------------------------------------
+if [[ $addToDock == "1" ]]; then
+    if [[ ! -d "$dockutilAppPath" ]]; then
+        echo "ERROR: Cannot find application at $dockutilAppPath." >&2
+        closeDialog "Adding to Dock failed"
+        exit 1
+    fi
+
+    # Check the currently logged in user
+    currentUser=$(stat -f "%Su" /dev/console)
+    if [[ -z "$currentUser" || "$currentUser" == "loginwindow" || "$currentUser" == "_mbsetupuser" || "$currentUser" == "root" ]]; then
+        echo "ERROR: Logged in user is '$currentUser'. Cannot add to Dock." >&2
+        closeDialog "Adding to Dock failed"
+        exit 1
+    fi
+
+    # Find the home folder of the user
+    userHome=$(dscl . -read "/Users/${currentUser}" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')
+    if [[ -z "$userHome" || ! -d "$userHome" ]]; then
+        echo "ERROR: Cannot find home directory for '$currentUser'." >&2
+        closeDialog "Adding to Dock failed"
+        exit 1
+    fi
+
+    dialogUpdate "progresstext: Adding to Dock"
+    if [[ ! -x "$dockutil" ]]; then
+        echo "Cannot find dockutil at $dockutil, trying installation"
+        "$installomatorPath" dockutil DEBUG=0 BLOCKING_PROCESS_ACTION=ignore LOGGING=REQ NOTIFY=silent
+        dockutilInstallResult=$?
+        if [[ $dockutilInstallResult -ne 0 || ! -x "$dockutil" ]]; then
+            echo "ERROR: dockutil installation failed (exit code $dockutilInstallResult)." >&2
+            closeDialog "Adding to Dock failed"
+            exit 1
+        fi
+    fi
+
+    echo "Adding to Dock"
+    if ! "$dockutil" --add "$dockutilAppPath" --replacing "$dockutilAppName" "${userHome}/Library/Preferences/com.apple.dock.plist"; then
+        echo "ERROR: Could not add $dockutilAppPath to the Dock for '$currentUser'." >&2
+        closeDialog "Adding to Dock failed"
+        exit 1
+    fi
+    sleep 1
+else
+    echo "Not adding to Dock."
+fi
+
 exit 0
