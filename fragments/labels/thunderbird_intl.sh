@@ -10,17 +10,17 @@ thunderbird_intl)
         en|en-US|en-CA|es-AR|es-ES|pt-BR) ;;
         en-*) userLanguage="en-GB" ;;
         es-*) userLanguage="es-MX" ;;
-        fy*) userLanguage="fy-NL" ;;
-        ga*) userLanguage="ga-IE" ;;
-        hy*) userLanguage="hy-AM" ;;
-        ja*) userLanguage="ja-JP-mac" ;;
-        nb*|no*) userLanguage="nb-NO" ;;
-        nn*) userLanguage="nn-NO" ;;
-        pa*) userLanguage="pa-IN" ;;
-        pt*) userLanguage="pt-PT" ;;
-        sv*) userLanguage="sv-SE" ;;
+        fy|fy-*) userLanguage="fy-NL" ;;
+        ga|ga-*) userLanguage="ga-IE" ;;
+        hy|hy-*) userLanguage="hy-AM" ;;
+        ja|ja-*) userLanguage="ja-JP-mac" ;;
+        nb|nb-*|no|no-*) userLanguage="nb-NO" ;;
+        nn|nn-*) userLanguage="nn-NO" ;;
+        pa|pa-*) userLanguage="pa-IN" ;;
+        pt|pt-*) userLanguage="pt-PT" ;;
+        sv|sv-*) userLanguage="sv-SE" ;;
         zh-Hant*|zh-TW|zh-HK|zh-MO) userLanguage="zh-TW" ;;
-        zh*) userLanguage="zh-CN" ;;
+        zh|zh-*) userLanguage="zh-CN" ;;
         *) userLanguage="${userLanguage%%-*}" ;;
     esac
     printlog "Using language '$userLanguage' for download."
