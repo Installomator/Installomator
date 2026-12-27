@@ -1,16 +1,28 @@
 thunderbird_intl)
     name="Thunderbird"
     type="dmg"
-    userLanguage=$(if [ -e "/Applications/${name}.app/Contents/Resources/locale.ini" ]; then tail -1 "/Applications/${name}.app/Contents/Resources/locale.ini" | grep "locale=" | awk -F'=' '{ print $2 }'; else runAsUser defaults read .GlobalPreferences AppleLocale | tr '_' '-'; fi)
+    userLanguage=$(unzip -p "/Applications/${name}.app/Contents/Resources/omni.ja" default.locale 2>/dev/null | head -1)
+    if [[ -z "$userLanguage" ]]; then
+        userLanguage=$(runAsUser defaults read .GlobalPreferences AppleLocale | cut -d "@" -f 1 | tr '_' '-')
+    fi
     printlog "Found language $userLanguage to be used for $name."
-    releaseURL="https://ftp.mozilla.org/pub/thunderbird/releases/latest/README.txt"
-    until curl -fs $releaseURL | grep -q "=$userLanguage"; do
-        if [ ${#userLanguage} -eq 2 ]; then
-            break
-        fi
-        printlog "No locale matching '$userLanguage', trying '${userLanguage:0:2}'"
-        userLanguage=${userLanguage:0:2}
-    done
+    case $userLanguage in
+        en|en-US|en-CA|es-AR|es-ES|pt-BR) ;;
+        en-*) userLanguage="en-GB" ;;
+        es-*) userLanguage="es-MX" ;;
+        fy*) userLanguage="fy-NL" ;;
+        ga*) userLanguage="ga-IE" ;;
+        hy*) userLanguage="hy-AM" ;;
+        ja*) userLanguage="ja-JP-mac" ;;
+        nb*|no*) userLanguage="nb-NO" ;;
+        nn*) userLanguage="nn-NO" ;;
+        pa*) userLanguage="pa-IN" ;;
+        pt*) userLanguage="pt-PT" ;;
+        sv*) userLanguage="sv-SE" ;;
+        zh-Hant*|zh-TW|zh-HK|zh-MO) userLanguage="zh-TW" ;;
+        zh*) userLanguage="zh-CN" ;;
+        *) userLanguage="${userLanguage%%-*}" ;;
+    esac
     printlog "Using language '$userLanguage' for download."
     downloadURL="https://download.mozilla.org/?product=thunderbird-latest&os=osx&lang=$userLanguage"
     if ! curl -sfL --output /dev/null -r 0-0 $downloadURL; then
