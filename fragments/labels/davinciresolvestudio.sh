@@ -1,4 +1,4 @@
-davinciresolvestudio | \
+davinciresolvestudio|\
 blackmagicdavinciresolvestudio)
     name="DaVinci Resolve Studio"
     appName="DaVinci Resolve/DaVinci Resolve.app"
