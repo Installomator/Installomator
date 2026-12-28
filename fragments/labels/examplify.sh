@@ -8,5 +8,4 @@ examplify)
         downloadURL="https://releases.examsoft.com/Examplify/${appNewVersion}/Examplify_${appNewVersion}.dmg"
     fi
     expectedTeamID="5P9D4ESR3W"
-    blockingProcesses=("Examplify")
     ;;
