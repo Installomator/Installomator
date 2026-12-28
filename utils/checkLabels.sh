@@ -43,7 +43,11 @@ printlog(){
 runAsUser() {
     if [[ $currentUser != "loginwindow" ]]; then
         uid=$(id -u "$currentUser")
-        launchctl asuser $uid sudo -u $currentUser "$@"
+        if [[ $(id -u) -eq $uid ]]; then
+            "$@"
+        else
+            launchctl asuser $uid sudo -u $currentUser "$@"
+        fi
     fi
 }
 
