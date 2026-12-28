@@ -1,5 +1,6 @@
 monotypeconnect|\
-extensisconnect)
+extensisconnect|\
+connectfonts)
     name="Monotype Connect"
     type="dmg"
     downloadURL="https://links.extensis.com/extensis_connect/ec_latest?language=en&platform=mac"
