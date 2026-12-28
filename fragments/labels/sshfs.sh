@@ -4,5 +4,5 @@ sshfs)
     packageID="io.macfuse.installer.components.sshfs"
     downloadURL="$(downloadURLFromGit libfuse sshfs)"
     appNewVersion="$(versionFromGit libfuse sshfs)"
-    expectedTeamID="3T5GSNBU6W"
+    expectedTeamID="P8XNR2J2DW"
     ;;
