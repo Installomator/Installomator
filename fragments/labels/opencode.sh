@@ -1,4 +1,5 @@
-opencode)
+opencode|\
+opencodedesktop)
     name="OpenCode"
     type="dmg"
     if [[ "$(arch)" == "arm64" ]]; then
