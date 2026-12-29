@@ -13,7 +13,6 @@ abletonlive12lite
 abletonlive12standard
 abletonlive12suite
 abletonlive12trial
-abstract
 acorn
 acroniscyberprotectconnect
 acroniscyberprotectconnectagent
@@ -156,6 +155,7 @@ blackmagicvideohub
 blackmagicwebpresenter
 blender
 blitzit
+blueprintconversionutility
 boop
 boxdrive
 boxsync
@@ -284,7 +284,6 @@ containermanager
 cormorant
 cortexcode
 coteditor
-craftmanagerforsketch
 crashplan
 crashplansmb
 creativeforcehue
@@ -349,7 +348,6 @@ dragonframe2024
 dragonframe2025
 dragonframe5
 drawio
-drift
 dropbox
 dropboxenterprise
 droplr
@@ -609,7 +607,6 @@ jamfcheck
 jamfcli
 jamfconnect
 jamfconnectconfiguration
-jamfconnectlaunchagent
 jamfconnectlogin
 jamfcpr
 jamfhelperconstructor
@@ -728,7 +725,6 @@ lowprofile
 lsagent
 ltspice
 lucidlink
-lucifer
 lulu
 lunadisplay
 macadminspython
@@ -882,6 +878,7 @@ networksharemounter
 nextcloud
 nextcloudtalk
 nexusshell
+nitropdfpro
 nodejs
 nodejslts
 nomachine
@@ -963,6 +960,7 @@ particulars
 passwordutility
 patchomator
 pcoipclient
+pdfcraft
 pdfexpert
 pdfsam
 perimeter81
@@ -1047,8 +1045,10 @@ redgiant
 redisinsight
 redshift
 redshiftlite
+refinitivworkspace
 reflector4
 relatel
+remiohost
 remotedesktopmanager
 remotedesktopmanagerenterprise
 remotedesktopmanagerfree
@@ -1113,13 +1113,13 @@ shield
 shotcut
 shottr
 shutterencoder
-sidekick
 sigil
 signal
 signiantapp
 signiantapp2
 silentknight3
 silnite
+simdesktop
 sipgateclinq
 sirimote
 sizeup
@@ -1403,7 +1403,6 @@ zenbrowser
 zeplin
 zerotier
 zettlr
-zipwhip
 zoapiclient
 zohoworkdrive
 zohoworkdrivegenie
@@ -1411,7 +1410,6 @@ zohoworkdrivetruesync
 zoom
 zoomclient
 zoomgov
-zoomoutlookplugin
 zoomoutlookpluginremoval
 zoompresence
 zoomrooms

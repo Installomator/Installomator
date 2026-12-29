@@ -353,7 +353,7 @@ if [[ $(/usr/bin/arch) == "arm64" ]]; then
     fi
 fi
 VERSION="10.10"
-VERSIONDATE="2026-12-15"
+VERSIONDATE="2026-12-29"
 
 # MARK: Functions
 
@@ -1015,7 +1015,12 @@ installFromPKG() {
         baseArchiveName=$(basename $archiveName)
         expandedPkg="$tmpDir/${baseArchiveName}_pkg"
         pkgutil --expand "$archiveName" "$expandedPkg"
-        appNewVersion=$(cat "$expandedPkg"/Distribution | xpath "string(//installer-gui-script/pkg-ref[@id='$packageID'][@version]/@version)" 2>/dev/null )
+        # Older Distribution files (Azul Zulu, munki, quarto) have installer-script as the root element
+        appNewVersion=$(cat "$expandedPkg"/Distribution | xpath "string((/installer-gui-script|/installer-script)/pkg-ref[@id='$packageID'][@version]/@version)" 2>/dev/null )
+        if [[ -z $appNewVersion ]]; then
+            # Apple's pkgs use a short pkg-ref id (SFMonoFonts) and give the package ID only in packageIdentifier
+            appNewVersion=$(cat "$expandedPkg"/Distribution | xpath "string((/installer-gui-script|/installer-script)/pkg-ref[@id=//pkg-ref[@packageIdentifier='$packageID']/@id][@version]/@version)" 2>/dev/null )
+        fi
         rm -r "$expandedPkg"
         printlog "Downloaded package $packageID version $appNewVersion"
         if [[ $appversion == $appNewVersion ]]; then
@@ -1709,13 +1714,6 @@ abletonlive12trial)
     downloadURL="https://cdn-downloads.ableton.com/channels/${appNewVersion}/ableton_live_trial_${appNewVersion}_universal.dmg"
     blockingProcesses=("Live")
     expectedTeamID="MWR434WD94"
-    ;;
-abstract)
-    name="Abstract"
-    type="zip"
-    downloadURL="https://api.goabstract.com/releases/latest/download"
-    appNewVersion=$( curl -fsIL "${downloadURL}" | grep -i "^location" | awk '{print $2}' | sed -E 's/.*\/[a-zA-Z]*-([0-9.]*)\..*/\1/g' )
-    expectedTeamID="77MZLZE47D"
     ;;
 acorn)
     name="Acorn"
@@ -2417,8 +2415,18 @@ applenyfonts)
 appleprovideoformats)
     name="ProVideoFormats"
     type="pkgInDmg"
-    downloadURL=$(curl -s "https://support.apple.com/en-us/106396" | grep -Eo 'https://updates\.cdn-apple\.com[^"]+ProVideoFormats\.dmg' | head -n 1)
+    proVideoFormatsPage=$(curl -fsL "https://support.apple.com/en-us/106396")
+    downloadURL=$(echo "$proVideoFormatsPage" | grep -Eo 'https://updates\.cdn-apple\.com[^"]+ProVideoFormats\.dmg' | head -n 1)
+    appNewVersion=$(echo "$proVideoFormatsPage" | grep -Eo 'Pro Video Formats [0-9]+(\.[0-9]+)+' | head -n 1 | grep -Eo '[0-9.]+$')
     packageID="com.apple.pkg.ProVideoFormats"
+    appCustomVersion() {
+        local receiptVersion=$(pkgutil --pkg-info "com.apple.pkg.ProVideoFormats" 2>/dev/null | awk '/^version: / {print $2}')
+        local receiptParts=(${(s:.:)receiptVersion})
+        local pageParts=(${(s:.:)appNewVersion})
+        local partCount=${#pageParts}
+        (( partCount )) || partCount=${#receiptParts}
+        echo ${(j:.:)receiptParts[1,partCount]}
+    }
     expectedTeamID="Software Update"
     ;;
 applesfarabic)
@@ -2432,7 +2440,7 @@ applesfcompact)
     name="San Francisco Compact"
     type="pkgInDmg"
     downloadURL="https://devimages-cdn.apple.com/design/resources/download/SF-Compact.dmg"
-    packageID="com.apple.pkg.SanFranciscoCompact"
+    packageID="com.apple.pkg.SFCompactFonts"
     expectedTeamID="Software Update"
     ;;
 applesfmono)
@@ -2446,7 +2454,7 @@ applesfpro)
     name="San Francisco Pro"
     type="pkgInDmg"
     downloadURL="https://devimages-cdn.apple.com/design/resources/download/SF-Pro.dmg"
-    packageID="com.apple.pkg.SanFranciscoPro"
+    packageID="com.apple.pkg.SFProFonts"
     expectedTeamID="Software Update"
     ;;
 applesfsymbols|\
@@ -2771,11 +2779,12 @@ backgrounds)
 
 balenaetcher)
     name="balenaEtcher"
+    appName="Etcher.app"
     type="dmg"
     if [[ $(arch) == "arm64" ]]; then
-        archiveName="balenaEtcher-[0-9.]*-arm64.dmg"
+        archiveName="Etcher-[0-9.]*-arm64.dmg"
     elif [[ $(arch) == "i386" ]]; then
-        archiveName="balenaEtcher-[0-9.]*-x64.dmg"
+        archiveName="Etcher-[0-9.]*-x64.dmg"
     fi
     downloadURL="$(downloadURLFromGit balena-io etcher)"
     appNewVersion="$(versionFromGit balena-io etcher)"
@@ -3097,6 +3106,16 @@ blitzit)
     appNewVersion="$(versionFromGit blitzit-hq desktop-releases)"
     expectedTeamID="29VYWQJ9TL"
     ;;
+blueprintconversionutility)
+    name="Blueprint Conversion Utility"
+    type="pkg"
+    if [[ $(arch) != "arm64" ]]; then
+        cleanupAndExit 95 "Blueprint Conversion Utility is only available for Apple Silicon" ERROR
+    fi
+    downloadURL=$(downloadURLFromGit jawheelr Blueprint-Conversion-Utility)
+    appNewVersion=$(versionFromGit jawheelr Blueprint-Conversion-Utility)
+    expectedTeamID="PU669FP3N7"
+    ;;
 boop)
     name="Boop"
     type="zip"
@@ -3286,15 +3305,10 @@ calcservice)
     expectedTeamID="679S2QUWR8"
     ;;
 calibre)
-    # credit: Drew Diver (@grumpydrew on MacAdmins Slack)
     name="calibre"
     type="dmg"
-    downloadURL="https://calibre-ebook.com/dist/osx"
-    appNewVersion=$( curl -fsIL "${downloadURL}" | grep -i "^location" | awk '{print $2}' | sed -E 's/.*\/[a-zA-Z]*-([0-9.]*)\..*/\1/g' )
-    #Maybe change to GitHub for this title. Looks like 5.28.0 release is the first to also release a binary, so maybe see what the next release will be to decide if we should switch.
-    #downloadURL=$(downloadURLFromGit kovidgoyal calibre )
-    #appNewVersion=$(versionFromGit kovidgoyal calibre )
-    #archiveName="OS X dmg"
+    appNewVersion=$(curl -fsSL "https://calibre-ebook.com/latest-version")
+    downloadURL="https://download.calibre-ebook.com/$appNewVersion/calibre-$appNewVersion.dmg"
     expectedTeamID="NTY7FVCEKP"
     ;;
 calibriteprofiler)
@@ -4226,13 +4240,6 @@ coteditor)
     appNewVersion="$(versionFromGit coteditor CotEditor)"
     expectedTeamID="HT3Z3A72WZ"
     ;;
-craftmanagerforsketch)
-    name="CraftManager"
-    type="zip"
-    downloadURL="https://craft-assets.invisionapp.com/CraftManager/production/CraftManager.zip"
-    appNewVersion=$(curl -fs https://craft-assets.invisionapp.com/CraftManager/production/appcast.xml | xpath '//rss/channel/item[1]/enclosure/@sparkle:shortVersionString' 2>/dev/null | cut -d '"' -f2)
-    expectedTeamID="VRXQSNCL5W"
-    ;;
 crashplan)
     name="CrashPlan"
     type="pkgInDmg"
@@ -4727,18 +4734,16 @@ displaynote)
 docker)
     name="Docker"
     type="dmg"
-    if [[ "$(arch)" == arm64 ]]; then
-        dockerXML=$(curl -fs "https://desktop.docker.com/mac/main/arm64/appcast.xml")
-        downloadURL=$(echo "$dockerXML" | xpath 'string(//rss/channel/item/enclosure/@url)')
-        appNewVersion=$(echo "$dockerXML" | xpath 'string(//rss/channel/item/enclosure/@sparkle:shortVersionString)')
-    elif [[ "$(arch)" == i386 ]]; then
-        dockerXML=$(curl -fs "https://desktop.docker.com/mac/main/amd64/appcast.xml")
-        downloadURL=$(echo "$dockerXML" | xpath 'string(//rss/channel/item/enclosure/@url)')
-        appNewVersion=$(echo "$dockerXML" | xpath 'string(//rss/channel/item/enclosure/@sparkle:shortVersionString)')
+    if [[ $(arch) == "arm64" ]]; then
+        dockerJSON=$(curl -fsL "https://desktop.docker.com/mac/main/arm64/appcast.json")
+    elif [[ $(arch) == "i386" ]]; then
+        dockerJSON=$(curl -fsL "https://desktop.docker.com/mac/main/amd64/appcast.json")
     fi
+    downloadURL=$(getJSONValue "$dockerJSON" 'Items[0].Artifacts.filter(a => a.Type === "dmg")[0].URL')
+    appNewVersion=$(getJSONValue "$dockerJSON" "Items[0].AppVersion")
     CLIInstaller="Docker.app/Contents/MacOS/install"
     CLIArguments=(--accept-license)
-    if [[ "${currentUser}" != "loginwindow" ]];then
+    if [[ "${currentUser}" != "loginwindow" ]]; then
         CLIArguments+=(--user "${currentUser}")
     fi
     expectedTeamID="9BNSXJN65R"
@@ -4849,13 +4854,6 @@ drawio)
     appNewVersion="$(versionFromGit jgraph drawio-desktop)"
     expectedTeamID="UZEUFB4N53"
     blockingProcesses=( draw.io )
-    ;;
-drift)
-    # credit Elena Ackley (@elenaelago)
-    name="Drift"
-    type="dmg"
-    downloadURL="https://drift-prod-desktop-installers.s3.amazonaws.com/mac/Drift-latest.dmg"
-    expectedTeamID="78559WUUR9"
     ;;
 dropbox)
     name="Dropbox"
@@ -5351,11 +5349,8 @@ epidemicsound)
 eposconnect)
     name="EPOS Connect"
     type="pkg"
-    #packageID="com.DSEA.pkg.DSEASDKM1"
-    #downloadURL="https://www.eposaudio.com/globalassets/___image-library/_enterprise/files/english/epos-connect/epos-connect-7.7.0/eposconnect_7.7.0.44457.pkg"
-    downloadURL=$(curl -fs "https://www.eposaudio.com/en/dk/software/epos-connect" | tr '"' "\n" | grep -o "^https://www.eposaudio.*.pkg$")
+    downloadURL="https://www.eposaudio.com$(curl -fs "https://www.eposaudio.com/en-dk/software/epos-connect" | grep -o "/globalassets/[^\"]*\.pkg" | head -1)"
     versionKey="CFBundleVersion"
-    # 2024-02-06: appNewVersion commented out as the latest version is 7.8.1 but above page only shows 7.7.0
     appNewVersion=$(echo "$downloadURL" | sed -E 's/.*_([0-9.]*).pkg/\1/' | cut -d "." -f4)
     expectedTeamID="8956A7Y69J"
     ;;
@@ -5673,7 +5668,9 @@ filmlab)
 finalcutprocontent)
     name="FCPContent"
     type="pkgInDmg"
-    downloadURL=$(curl -s "https://support.apple.com/en-us/106574" | grep -Eo 'https://updates\.cdn-apple\.com[^"]+FCPContent\.dmg' | head -n 1)
+    downloadURL=$(curl -fsL "https://support.apple.com/en-us/106574" | grep -Eo 'https://updates\.cdn-apple\.com[^"]+FCPContent\.dmg' | head -n 1)
+    fcpContentPkm=$(curl -fsL "https://swscan.apple.com/content/catalogs/others/index-27-26-15-14-13-12-10.16-10.15-10.14-10.13-10.12-10.11-10.10-10.9-mountainlion-lion-snowleopard-leopard.merged-1.sucatalog.gz" | gunzip 2>/dev/null | grep -Eo 'https://swdist\.apple\.com/[^<]+/FCPContent\.pkm' | head -n 1)
+    appNewVersion=$(curl -fsL "$fcpContentPkm" 2>/dev/null | xpath 'string(/pkg-info/@version)')
     packageID="com.apple.pkg.FCPContent"
     expectedTeamID="Software Update"
     ;;
@@ -6055,8 +6052,8 @@ garminexpress)
     blockingProcesses=( "Garmin Express" "Garmin Express Service" )
     type="pkgInDmg"
     downloadURL="https://download.garmin.com/omt/express/GarminExpress.dmg"
-    garminJSON="$(curl -fsL https://support.garmin.com/en-US/\?faq\=4QVp7mKSIA1LDk5fc1OHX8 | grep latest | grep -o "{.*}")"
-    appNewVersion="$(getJSONValue "$garminJSON" "apiData" "faq" "content" | xmllint --html - 2>/dev/null | grep -o "for Mac: .* as" | grep -o "[0-9].*[0-9]").0"
+    garminRequest="{\"ApplicationName\":\"express-mac\",\"CurrentVersion\":\"7.99.9.9\",\"ClientInfo\":{\"OperatingSystemVersion\":\"Version $(sw_vers -productVersion) (Build $(sw_vers -buildVersion))\"}}"
+    appNewVersion="$(curl -fsL -H "Garmin-Client-Platform-Version: $(sw_vers -productVersion | cut -d "." -f1-2)" -H "Content-Type: application/json" --data-raw "$garminRequest" "https://omt.garmin.com/Rce/ProtobufApi/ApplicationService/GetApplicationUpdate" | LC_ALL=C grep -a -o -E '/mac/[0-9.]+/' | head -1 | cut -d "/" -f3)"
     expectedTeamID="72ES32VZUA"
     ;;
 gary)
@@ -6136,9 +6133,11 @@ gfxcardstatus)
     ;;
 ghostty)
     name="ghostty"
+    appName="Ghostty.app"
     type="dmg"
-    appNewVersion="$(curl -fs "https://ghostty.org/download" | grep -E -io 'href="[^\"]+"' | grep -e "Ghostty.dmg" | awk -F\" '{print$2}' | sed -E 's/.*\/([0-9.]*)\/.*/\1/g')"
-    downloadURL="https://release.files.ghostty.org/$appNewVersion/Ghostty.dmg"
+    ghosttyAppcast="$(curl -fsL "https://release.files.ghostty.org/appcast.xml")"
+    appNewVersion="$(printf '%s' "$ghosttyAppcast" | xpath '(//rss/channel/item)[last()]/sparkle:shortVersionString/text()' 2>/dev/null)"
+    downloadURL="$(printf '%s' "$ghosttyAppcast" | xpath 'string((//rss/channel/item)[last()]/enclosure/@url)' 2>/dev/null)"
     expectedTeamID="24VZTF6M5V"
     ;;
 gimp)
@@ -6290,7 +6289,11 @@ godot)
     name="Godot"
     type="zip"
     appNewVersion=$(curl -fsSL https://godotengine.org/download/archive/ | tr '\302\240' ' ' | grep -Eo '[0-9]+\.[0-9]+(\.[0-9]+)?-stable' | head -n1 | sed 's/-stable$//')
-    downloadURL="https://downloads.godotengine.org/?version=$appNewVersion&flavor=stable&slug=macos.universal.zip&platform=macos.universal"
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL="https://downloads.godotengine.org/?version=$appNewVersion&flavor=stable&slug=macos.arm64.zip&platform=macos.arm64"
+    elif [[ $(arch) == "i386" ]]; then
+        downloadURL="https://downloads.godotengine.org/?version=$appNewVersion&flavor=stable&slug=macos.x86_64.zip&platform=macos.x86_64"
+    fi
     expectedTeamID="6K46PWY5DM"
     versionKey="CFBundleVersion"
     ;;
@@ -6355,6 +6358,7 @@ googlechromepkg)
     updateToolRunAsCurrentUser=1
     ;;
 googledrive|\
+googledrivebackupandsync|\
 googledrivefilestream)
     name="Google Drive"
     type="pkgInDmg"
@@ -6362,12 +6366,6 @@ googledrivefilestream)
     downloadURL="https://dl.google.com/drive-file-stream/GoogleDrive.dmg"
     blockingProcesses=( "Google Docs" "Google Drive" "Google Sheets" "Google Slides" )
     versionKey="CFBundleVersion"
-    expectedTeamID="EQHXZ8M8AV"
-    ;;
-googledrivebackupandsync)
-    name="Backup and Sync"
-    type="dmg"
-    downloadURL="https://dl.google.com/drive/InstallBackupAndSync.dmg"
     expectedTeamID="EQHXZ8M8AV"
     ;;
 googleearth)
@@ -6886,7 +6884,7 @@ ilok)
     name="iLok License Manager"
     type="pkgInDmgInZip"
     downloadURL="https://installers.ilok.com/iloklicensemanager/LicenseSupportInstallerMac.zip"
-    appNewVersion=$(curl -fs "https://updates.ilok.com/iloklicensemanager/LicenseSupportInstallerMacAppcast.xml" | xpath 'string(//rss/channel/item/enclosure/@sparkle:shortVersionString)' 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+')
+    appNewVersion=$(curl -fs "https://updates.ilok.com/iloklicensemanager/LicenseSupportInstallerMacAppcast.xml" | xpath 'string(//rss/channel/item/enclosure/@sparkle:shortVersionString)' 2>/dev/null)
     expectedTeamID="TFZ8226T6X"
     ;;
 imageoptim)
@@ -7212,10 +7210,10 @@ jamf-cli)
     name="jamf-cli"
     type="pkg"
     downloadURL="$( downloadURLFromGit Jamf-Concepts jamf-cli )"
-    appNewVersion="$( versionFromGit Jamf-Concept jamf-cli )"
+    appNewVersion="$( versionFromGit Jamf-Concepts jamf-cli )"
     expectedTeamID="483DWKW443"
     appName="jamf-cli"
-    appCustomVersion() { /usr/local/bin/jamf-cli --version | head -n1 | awk '{ print \$2 }' }
+    appCustomVersion() { /usr/local/bin/jamf-cli --version | head -n1 | awk '{ print $2 }' }
     ;;
 jamfconnect)
     name="Jamf Connect"
@@ -7228,14 +7226,6 @@ jamfconnect)
 jamfconnectconfiguration)
     name="Jamf Connect Configuration"
     type="dmg"
-    downloadURL="https://files.jamfconnect.com/JamfConnect.dmg"
-    appNewVersion=$(curl -fsIL "${downloadURL}" | grep "x-amz-meta-version" | grep -o "[0-9.].*[0-9.].*[0-9]")
-    expectedTeamID="483DWKW443"
-    ;;
-jamfconnectlaunchagent)
-    name="Jamf Connect Launch Agent"
-    type="pkgInDmg"
-    pkgName="JamfConnectLaunchAgent.pkg"
     downloadURL="https://files.jamfconnect.com/JamfConnect.dmg"
     appNewVersion=$(curl -fsIL "${downloadURL}" | grep "x-amz-meta-version" | grep -o "[0-9.].*[0-9.].*[0-9]")
     expectedTeamID="483DWKW443"
@@ -8446,14 +8436,6 @@ lucidlink)
     downloadURL="https://www.lucidlink.com/download/latest/osx/stable"
     appNewVersion=$(curl -fsIL -H "Referer: https://www.lucidlink.com/download/latest/osx/stable" "$downloadURL" | awk 'BEGIN{IGNORECASE=1}/^location:/{gsub("\r",""); print $2}' | tail -n 1 | sed -E 's|.*/lucid-([0-9]+(\.[0-9]+)+)\.pkg$|\1|')
     expectedTeamID="Y4KMJPU2B4"
-    ;;
-lucifer)
-    # credit: Drew Diver (@grumpydrew on MacAdmins Slack)
-    name="Lucifer"
-    type="zip"
-    downloadURL="https://www.hexedbits.com/downloads/lucifer.zip"
-    appNewVersion=$( curl -fs "https://www.hexedbits.com/lucifer/" | grep "Latest version" | sed -E 's/.*Latest version ([0-9.]*),.*/\1/g' )
-    expectedTeamID="5VRJU68BZ5"
     ;;
 lulu)
     name="LuLu"
@@ -9680,9 +9662,9 @@ multipass)
 munki)
     name="Munki"
     type="pkg"
-    packageID="com.googlecode.munki.app"
     downloadURL=$(downloadURLFromGit "macadmins" "munki-builds")
-    appNewVersion=$(versionFromGit "macadmins" "munki-builds")
+    appNewVersion=$(versionFromGit "macadmins" "munki-builds" | cut -d. -f1-3)
+    appCustomVersion() { pkgutil --pkg-info com.googlecode.munki.core 2>/dev/null | awk '/^version: / {split($2, v, "."); print v[1] "." v[2] "." v[3]}'; }
     expectedTeamID="T4SK8ZXCXG"
     blockingProcesses=( NONE )
     ;;
@@ -9838,6 +9820,13 @@ nexusshell)
     fi
     expectedTeamID="5MBFAB57U2"
     ;;
+nitropdfpro)
+    name="Nitro PDF Pro"
+    type="dmg"
+    appNewVersion=$(curl -fsL "https://downloads.gonitro.com/macos/pro.rss" | grep -Eo 'shortVersionString(="|>)[0-9.]+' | grep -Eo '[0-9.]+$' | sort -V | tail -1)
+    downloadURL="https://downloads.gonitro.com/macos/Nitro%20PDF%20Pro_${appNewVersion}.dmg"
+    expectedTeamID="37C4TX3D45"
+    ;;
 nodejs)
     name="nodejs"
     type="pkg"
@@ -9858,8 +9847,8 @@ nodejslts)
 nomachine)
     name="NoMachine"
     type="pkgInDmg"
-    downloadURL=$(curl -i -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.1 Safari/605.1.15" https://www.nomachine.com/dwl_nm_bann.php | grep -i location | cut -w -f2 | tr -d '[:cntrl:]')
-    appNewVersion=$(echo $downloadURL | grep -Eo "\d+.\d+.\d+")
+    downloadURL=$(curl -fsL "https://download.nomachine.com/download/?id=117&platform=mac" | sed -nE 's/.*id="link_download" href="(https:\/\/[^"]+\/nomachine-personal-edition_[0-9.]+_[0-9]+\.dmg)".*/\1/p' | head -1)
+    appNewVersion=$(echo "$downloadURL" | sed -nE 's/.*nomachine-personal-edition_([0-9]+\.[0-9]+\.[0-9]+)_[0-9]+\.dmg$/\1/p')
     expectedTeamID="493C5JZAGR"
     ;;
 nordlayer)
@@ -10533,6 +10522,13 @@ pcoipclient)
     appNewVersion=$(getJSONValue "$pcoipClientInfo" "[0].currentVersion")
     downloadURL="https://dl.anyware.hp.com/pcoip-client/raw/names/pcoip-client-dmg/versions/${appNewVersion}/pcoip-client_${appNewVersion}.dmg"
     expectedTeamID="RU4LW7W32C"
+    ;;
+pdfcraft)
+    name="PdfCraft"
+    type="dmg"
+    downloadURL="$(downloadURLFromGit storytold pdfcraft)"
+    appNewVersion="$(versionFromGit storytold pdfcraft)"
+    expectedTeamID="DJ6XS33FX8"
     ;;
 pdfexpert)
     # PDF Expert
@@ -11278,6 +11274,14 @@ redshiftlite)
     CLIInstaller="Maxon Redshift Installer.app/Contents/MacOS/installbuilder.sh"
     CLIArguments=( --mode unattended --enable-components Cinema4DGroup,PluginC4D2023,PluginC4D2024,PluginC4D2025,PluginC4D2026 )
     ;;
+refinitivworkspace)
+    name="Refinitiv Workspace"
+    type="dmg"
+    downloadURL=$(curl -fsL -X POST --data "EIKONLIGHTMAC64" "https://workspace.refinitiv.com/Apps/ProductDownloadPage/GetPublicLatestPackageUrl")
+    appNewVersion=$(echo "$downloadURL" | sed -E 's/.*installer_([0-9.]+)\.dmg/\1/')
+    expectedTeamID="YHNVBQZ486"
+    blockingProcesses=( "RefinitivWorkspace" )
+    ;;
 reflector4)
     name="Reflector 4"
     type="dmg"
@@ -11291,6 +11295,13 @@ relatel)
     downloadURL="https://cdn.rela.tel/www/public/junotron/Relatel.dmg"
     appNewVersion="$(curl -fs "https://cdn.firmafon.dk/www/public/junotron/latest-mac.yml" | grep -i "version" | cut -w -f2)"
     expectedTeamID="B9358QF55B"
+    ;;
+remiohost)
+    name="Remio Host"
+    type="pkg"
+    appNewVersion=$(curl -fs "https://raw.githubusercontent.com/remioapp/releases/main/appcast.xml" | xpath 'string(//rss/channel/item[1]/*[local-name()="shortVersionString"])' 2>/dev/null)
+    downloadURL="https://github.com/remioapp/releases/releases/download/v${appNewVersion}/Remio-Host-${appNewVersion}-mac.pkg"
+    expectedTeamID="7LK5U3KGAC"
     ;;
 remotedesktopmanager|\
 remotedesktopmanagerfree|\
@@ -11386,8 +11397,10 @@ rightfont)
     appNewVersion=$(echo "$rightfontFeed" | xpath '(//rss/channel/item/enclosure/@sparkle:shortVersionString)[1]' 2>/dev/null | cut -d '"' -f 2)
     expectedTeamID="VABUY2Z595"
     ;;
-ringcentralapp)
-    # credit: Isaac Ordonez, Mann consulting (@mannconsulting)
+ringcentralapp|\
+ringcentralclassicapp|\
+ringcentralmeetings|\
+ringcentralphone)
     name="RingCentral"
     appNewVersion=$(curl -fs https://support.ringcentral.com/gb/en/release-notes/ringex/desktop.html | grep -i -m1 "<div>Version" | sed 's/[^0-9\.]//g')
     appCustomVersion() { defaults read /Applications/RingCentral.app/Contents/Info.plist CFBundleShortVersionString  | cut -c-7 }
@@ -11398,28 +11411,6 @@ ringcentralapp)
         downloadURL="https://app.ringcentral.com/download/RingCentral.pkg"
     fi
     expectedTeamID="M932RC5J66"
-    ;;
-ringcentralclassicapp)
-    name="Glip"
-    type="dmg"
-    downloadURL="https://downloads.ringcentral.com/glip/rc/GlipForMac"
-    expectedTeamID="M932RC5J66"
-    ;;
-ringcentralmeetings)
-    # credit: Isaac Ordonez, Mann consulting (@mannconsulting)
-    name="Ring Central Meetings"
-    type="pkg"
-    downloadURL="http://dn.ringcentral.com/data/web/download/RCMeetings/1210/RCMeetingsClientSetup.pkg"
-    expectedTeamID="M932RC5J66"
-    blockingProcesses=( "RingCentral Meetings" )
-    ;;
-ringcentralphone)
-    # credit: Eric Gjerde, When I Work (@ericgjerde)
-    name="RingCentral for Mac"
-    type="dmg"
-    downloadURL="https://downloads.ringcentral.com/sp/RingCentralForMac"
-    expectedTeamID="M932RC5J66"
-    blockingProcesses=( "RingCentral Phone" )
     ;;
 rive)
 name="Rive"
@@ -11539,9 +11530,9 @@ rolle)
 royaltsx)
     name="Royal TSX"
     type="dmg"
-    sparkleData=$(curl -fsL "https://royaltsx-v6.royalapps.com/updates_stable")
+    sparkleData=$(curl -fsL "https://royaltsx.royalapps.com/app/updates")
     downloadURL=$(echo "$sparkleData" | grep -o 'enclosure url="[^"]*"' | head -1 | cut -d '"' -f 2)
-    appNewVersion=$(echo "$sparkleData" | grep -o 'sparkle:shortVersionString="[^"]*"' | head -1 | cut -d '"' -f 2)
+    appNewVersion=$(echo "$sparkleData" | sed -nE 's/.*<sparkle:shortVersionString>([^<]+)<\/sparkle:shortVersionString>.*/\1/p' | head -1)
     expectedTeamID="VXP8K9EDP6"
     ;;
 rstudio)
@@ -11812,13 +11803,6 @@ shutterencoder)
     fi
     expectedTeamID="LZ28YRG3Q4"
     ;;
-sidekick)
-    name="Sidekick"
-    type="dmg"
-    downloadURL="https://api.meetsidekick.com/downloads/df/mac"
-    appNewVersion=$( curl -fsIL "${downloadURL}" | grep -i "^location" | awk '{print $2}' | sed -E 's/.*\/.*-x64-([0-9.]*)-.*/\1/g' )
-    expectedTeamID="N975558CUS"
-    ;;
 sigil)
     name="Sigil"
     type="tbz"
@@ -11890,6 +11874,13 @@ silnite)
     appNewVersion=$(curl -fs https://eclecticlight.co/downloads/ | grep zip | grep -o -E "silnite [0-9.]*" | awk '{print $2}')
     expectedTeamID="QWY4LRW926"
     blockingProcesses=( NONE )
+    ;;
+simdesktop)
+    name="Sim"
+    type="pkg"
+    appNewVersion=$(curl -fsL "https://www.sim.ai/api/desktop/update/latest-mac.yml" | awk -F': ' '/^version:/{print $2; exit}')
+    downloadURL="https://github.com/simstudioai/sim/releases/download/v${appNewVersion}/Sim-${appNewVersion}-universal.pkg"
+    expectedTeamID="6WS3G9X5U5"
     ;;
 sipgateclinq)
     name="Sipgate"
@@ -13733,11 +13724,11 @@ veracrypt-macfuse)
 vernierspectralanalysis)
     name="Vernier Spectral Analysis"
     type="dmg"
-    appNewVersion=$(curl -s "https://www.apkturbo.com/apps/vernier-spectral-analysis/com.vernier.spectralanalysis/" | sed -En 's/.*<dt>Version<\/dt><dd>([0-9]+\.[0-9]+\.[0-9]+) \(([0-9]+)\)<\/dd>.*/\1-\2/p' | head -1)
-    downloadURL="https://software-releases.graphicalanalysis.com/sa/mac/release/latest/Vernier-Spectral-Analysis.dmg"
+    vernierFeed=$(curl -fsL "https://software-releases.graphicalanalysis.com/sa/mac/release/release-mac.yml")
+    appNewVersion=$(echo "$vernierFeed" | awk '/^version:/ { print $2; exit }')
+    downloadURL="https://software-releases.graphicalanalysis.com/sa/mac/release/$(echo "$vernierFeed" | awk '/url:.*\.dmg$/ { print $NF; exit }')"
     expectedTeamID="75WN2B2WR8"
     ;;
-
 viennaassistant)
     name="Vienna Assistant"
     type="pkgInZip"
@@ -14401,13 +14392,6 @@ zettlr)
     downloadURL="$(downloadURLFromGit Zettlr Zettlr)"
     expectedTeamID="QS52BN8W68"
     ;;
-zipwhip)
-    name="Zipwhip"
-    type="dmg"
-    downloadURL="https://s3-us-west-2.amazonaws.com/zw-app-upload/mac/master/Zipwhip-latest.dmg"
-    appNewVersion=""
-    expectedTeamID="96NL5642U7"
-    ;;
 zoapiclient)
 	name="Zoapi Client"
 	type="dmg"
@@ -14478,16 +14462,6 @@ zoomgov)
     appNewVersion="$(curl -fsIL ${downloadURL} | grep -i ^location | cut -d "/" -f5)"
     expectedTeamID="BJ4HAAB9B3"
     versionKey="CFBundleVersion"
-    ;;
-zoomoutlookplugin)
-    name="Zoom Outlook Plugin"
-    appName="PluginLauncher.app"
-    targetDir="/Applications/ZoomOutlookPlugin"
-    type="pkg"
-    downloadURL="https://zoom.us/client/latest/ZoomMacOutlookPlugin.pkg"
-    appNewVersion="$(curl -fsIL ${downloadURL} | grep -i ^location | cut -d "/" -f5 | cut -d "." -f1-3)"
-    expectedTeamID="BJ4HAAB9B3"
-    blockingProcesses=( "PluginLauncher" )
     ;;
 zoomoutlookpluginremoval)
     name="Zoom Outlook Plugin Removal"
