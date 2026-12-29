@@ -577,6 +577,7 @@ installAppWithPath() { # $1: path to app to install in $targetDir $2: path to fo
     elif [[ ! -z $CLIInstaller ]]; then
         mountname=$(dirname $appPath)
         printlog "CLIInstaller exists, running installer command $mountname/$CLIInstaller $CLIArguments" INFO
+        updateDialog "wait" "Installing..."
 
         CLIoutput=$("$mountname/$CLIInstaller" "${CLIArguments[@]}" 2>&1)
         CLIstatus=$(echo $?)
