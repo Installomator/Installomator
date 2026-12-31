@@ -863,6 +863,7 @@ munki
 munkiadmin
 mural
 musescore
+musicdecoy
 muzzle
 mysqlworkbenchce
 namiral
@@ -1225,6 +1226,7 @@ tableauprepbuilder
 tableaupublic
 tableaureader
 tableplus
+tablepro
 tageditor
 tailscale
 talkdeskcxcloud
@@ -1336,6 +1338,7 @@ visualstudiocode
 visualz
 vivaldi
 vivi
+viz
 vlc
 vmwarefusion
 vmwarehorizonclient

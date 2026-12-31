@@ -353,7 +353,7 @@ if [[ $(/usr/bin/arch) == "arm64" ]]; then
     fi
 fi
 VERSION="10.10"
-VERSIONDATE="2026-12-29"
+VERSIONDATE="2026-12-31"
 
 # MARK: Functions
 
@@ -4243,9 +4243,8 @@ coteditor)
 crashplan)
     name="CrashPlan"
     type="pkgInDmg"
-    downloadURL="https://download.crashplan.com/installs/agent/latest-mac.dmg"
-    appNewVersion=$( curl -sfI https://download.crashplan.com/installs/agent/latest-mac.dmg | awk -F'/' '/Location: /{print $7}' )
-    archiveName=$( curl -sfI https://download.crashplan.com/installs/agent/latest-mac.dmg | awk -F'/' '/Location: /{print $NF}' )
+    downloadURL=$(curl -fsIL -o /dev/null -w '%{url_effective}' "https://download.crashplan.com/installs/agent/latest-mac.dmg")
+    appNewVersion=$(echo "$downloadURL" | cut -d "/" -f7)
     expectedTeamID="UGHXR79U6M"
     pkgName="Install CrashPlan.pkg"
     packageID="com.crashplan.app.pkg"
@@ -5792,20 +5791,33 @@ firefoxesrpkg)
     ;;
 firefoxesrintl|\
 firefoxesrpkgintl)
-    # This label will try to figure out the selected language of the user,
-    # and install corrosponding version of Firefox ESR
     name="Firefox"
     type="pkg"
-    userLanguage=$(runAsUser defaults read .GlobalPreferences AppleLocale | tr '_' '-')
+    userLanguage=$(runAsUser defaults read .GlobalPreferences AppleLocale | cut -d "@" -f 1 | tr '_' '-')
     printlog "Found language $userLanguage to be used for $name."
-    releaseURL="https://ftp.mozilla.org/pub/firefox/releases/latest-esr/README.txt"
-    until curl -fs $releaseURL | grep -q "=$userLanguage"; do
-        if [ ${#userLanguage} -eq 2 ]; then
-            break
-        fi
-        printlog "No locale matching '$userLanguage', trying '${userLanguage:0:2}'"
-        userLanguage=${userLanguage:0:2}
-    done
+    case $userLanguage in
+        ca-valencia|en-CA|es-AR|es-CL|pt-BR) ;;
+        en|en-US) userLanguage="en-US" ;;
+        en-*) userLanguage="en-GB" ;;
+        es|es-ES) userLanguage="es-ES" ;;
+        es-*) userLanguage="es-MX" ;;
+        fil|fil-*) userLanguage="tl" ;;
+        fy|fy-*) userLanguage="fy-NL" ;;
+        ga|ga-*) userLanguage="ga-IE" ;;
+        gu|gu-*) userLanguage="gu-IN" ;;
+        hi|hi-*) userLanguage="hi-IN" ;;
+        hy|hy-*) userLanguage="hy-AM" ;;
+        ja|ja-*) userLanguage="ja-JP-mac" ;;
+        nb|nb-*|no|no-*) userLanguage="nb-NO" ;;
+        ne|ne-*) userLanguage="ne-NP" ;;
+        nn|nn-*) userLanguage="nn-NO" ;;
+        pa|pa-*) userLanguage="pa-IN" ;;
+        pt|pt-*) userLanguage="pt-PT" ;;
+        sv|sv-*) userLanguage="sv-SE" ;;
+        zh-Hant*|zh-TW|zh-HK|zh-MO) userLanguage="zh-TW" ;;
+        zh|zh-*) userLanguage="zh-CN" ;;
+        *) userLanguage="${userLanguage%%-*}" ;;
+    esac
     printlog "Using language '$userLanguage' for download."
     downloadURL="https://download.mozilla.org/?product=firefox-esr-pkg-latest-ssl&os=osx&lang=$userLanguage"
     if ! curl -sfL --output /dev/null -r 0-0 $downloadURL; then
@@ -5816,6 +5828,7 @@ firefoxesrpkgintl)
     appNewVersion=$(getJSONValue "$firefoxVersions" "FIREFOX_ESR")
     appNewVersion=${appNewVersion:0:-3}
     expectedTeamID="43AQ936H96"
+    blockingProcesses=( firefox )
     ;;
 firefoxpkg_intl)
     # This label will try to figure out the selected language of the user,
@@ -6303,7 +6316,7 @@ golang)
     if [[ $(arch) == "arm64" ]]; then
         downloadURL="https://go.dev$(curl -fs "https://go.dev/dl/" | grep -i "downloadBox" | grep "darwin-arm" | tr '"' '\n' | grep "pkg")"
     elif [[ $(arch) == "i386" ]]; then
-        downloadURL="https://go.dev$(curl -fs "https://go.dev/dl/" | grep -i "downloadBox" | grep "darwin-amd" | tr '"' '\n' | grep "pkg")"
+        downloadURL="https://go.dev$(curl -fs "https://go.dev/dl/" | grep -oE '/dl/go[0-9.]+\.darwin-amd64\.pkg' | sed -n 1p)"
     fi
     appCustomVersion(){ /usr/local/go/bin/go version | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' }
     appNewVersion="$( echo "${downloadURL}" | sed -E 's/.*\/(go[0-9.]*)\..*/\1/g' | sed -E 's/go//g' )"
@@ -6672,10 +6685,10 @@ homebrew)
     name="Homebrew"
     type="pkg"
     packageID="sh.brew.homebrew"
+    archiveName="Homebrew.pkg"
     downloadURL="$(downloadURLFromGit Homebrew brew)"
     appNewVersion="$(versionFromGit Homebrew brew)"
     expectedTeamID="927JGANW46"
-    archiveName="Homebrew.pkg"
     ;;
 homerow)
     name="Homerow"
@@ -8102,20 +8115,27 @@ libreoffice)
 libreofficelanguagepackintl)
     name="LibreOffice Language Pack"
     type="dmg"
-    packageID="org.libreoffice.script.langpack"
     userLanguage=$(runAsUser defaults read .GlobalPreferences AppleLanguages | head -2 | tail -1 | tr -dc "[:alnum:]\-")
-    if [[ "$userLanguage" == "en-US" ]]; then
+    if [[ "$userLanguage" == "en" || "$userLanguage" == "en-US" ]]; then
         cleanupAndExit 0 "No installation of a language pack is necessary for the US-English language."
     fi
     appNewVersion="$(curl -s https://download.documentfoundation.org/libreoffice/stable/ | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1)"
-    releaseURL="https://download.documentfoundation.org/libreoffice/stable/"$appNewVersion"/mac/aarch64/"
-    until curl -fs $releaseURL | grep -q "_$userLanguage.dmg"; do
-        if [ ${#userLanguage} -eq 2 ]; then
-            break
-        fi
-        printlog "No locale matching '$userLanguage', trying '${userLanguage:0:2}'"
-        userLanguage=${userLanguage:0:2}
-    done
+    case $userLanguage in
+        bn-IN|ca-valencia|en-ZA|pt-BR) ;;
+        en-*) userLanguage="en-GB" ;;
+        fil|fil-*) userLanguage="tl" ;;
+        kmr|kmr-*|ku|ku-*) userLanguage="kmr-Latn" ;;
+        no|no-*) userLanguage="nb" ;;
+        pa|pa-*) userLanguage="pa-IN" ;;
+        sa|sa-*) userLanguage="sa-IN" ;;
+        sat-Deva*) userLanguage="sat" ;;
+        sat|sat-*) userLanguage="sat-Olck" ;;
+        sr-Latn*) userLanguage="sr-Latn" ;;
+        sw|sw-*) userLanguage="sw-TZ" ;;
+        zh-Hant*|zh-TW|zh-HK|zh-MO) userLanguage="zh-TW" ;;
+        zh|zh-*) userLanguage="zh-CN" ;;
+        *) userLanguage="${userLanguage%%-*}" ;;
+    esac
     printlog "Using language '$userLanguage' for download."
     if [[ $(arch) == "arm64" ]]; then
         downloadURL="https://download.documentfoundation.org/libreoffice/stable/"$appNewVersion"/mac/aarch64/LibreOffice_"$appNewVersion"_MacOS_aarch64_langpack_"$userLanguage".dmg"
@@ -9689,6 +9709,13 @@ musescore)
     appNewVersion=$(versionFromGit musescore MuseScore)
     expectedTeamID="6EPAF2X3PR"
     ;;
+musicdecoy)
+    name="Music Decoy"
+    type="zip"
+    downloadURL="$(downloadURLFromGit FuzzyIdeas MusicDecoy)"
+    appNewVersion="$(versionFromGit FuzzyIdeas MusicDecoy)"
+    expectedTeamID="RDDXV84A73"
+    ;;
 muzzle)
     name="Muzzle"
     type="zip"
@@ -9897,7 +9924,6 @@ nps-santa|\
 npssantafull)
     name="Santa"
     type="pkg"
-    packageID="com.northpolesec.santa"
     downloadURL=$(downloadURLFromGit northpolesec santa)
     appNewVersion=$(versionFromGit northpolesec santa)
     expectedTeamID="ZMCG7MLDV9"
@@ -10451,9 +10477,13 @@ pandoc)
     name="Pandoc"
     type="pkg"
     packageID="net.johnmacfarlane.pandoc"
-    downloadURL=$(downloadURLFromGit jgm pandoc )
-    appNewVersion=$(versionFromGit jgm pandoc )
-    archiveName="mac.pkg"
+    if [[ $(arch) == "arm64" ]]; then
+        archiveName="pandoc-[0-9.]*-arm64-macOS.pkg"
+    else
+        archiveName="pandoc-[0-9.]*-x86_64-macOS.pkg"
+    fi
+    downloadURL=$(downloadURLFromGit jgm pandoc)
+    appNewVersion=$(versionFromGit jgm pandoc)
     expectedTeamID="5U2WKE6DES"
     ;;
 papers)
@@ -12820,6 +12850,18 @@ tableplus)
     expectedTeamID="3X57WP8E8V"
     ;;
     
+tablepro)
+    name="TablePro"
+    type="dmg"
+    if [[ $(arch) == "arm64" ]]; then
+        archiveName="arm64.dmg"
+    else
+        archiveName="x86_64.dmg"
+    fi
+    downloadURL="$(downloadURLFromGit TableProApp TablePro)"
+    appNewVersion="$(versionFromGit TableProApp TablePro)"
+    expectedTeamID="D7HJ5TFYCU"
+    ;;
 tageditor)
      name="Tag Editor"
      type="dmg"
@@ -13177,7 +13219,7 @@ tidal)
 tigervnc)
     name="TigerVNC"
     type="dmg"
-    appNewVersion=$(curl -fsL "https://api.github.com/repos/TigerVNC/tigervnc/releases/latest" | awk -F'"' '/"tag_name"/{print $4}' | sed 's/^v//')
+    appNewVersion=$(versionFromGit "TigerVNC" "tigervnc")
     downloadURL="https://downloads.sourceforge.net/project/tigervnc/stable/${appNewVersion}/TigerVNC-${appNewVersion}.dmg"
     expectedTeamID="S5LX88A9BW"
     ;;
@@ -13848,6 +13890,14 @@ vivi)
     pkgName=$(echo Vivi-"$appNewVersion".pkg)
     expectedTeamID="3NRCUJ8TJC"
     ;;
+viz)
+    name="Viz"
+    type="zip"
+    archiveName="Viz.zip"
+    downloadURL="$(downloadURLFromGit alienator88 Viz)"
+    appNewVersion="$(versionFromGit alienator88 Viz)"
+    expectedTeamID="BK8443AXLU"
+    ;;
 vlc)
     # VLC is a versatile, open-source multimedia player that supports a wide range of audio, video, and streaming formats across multiple platforms
     name="VLC"
@@ -14016,6 +14066,7 @@ webexvdiplugin)
 wechat)
     name="WeChat"
     type="dmg"
+    versionKey="WeChatBundleVersion"
     appNewVersion=$(curl -fsL 'https://dldir1.qq.com/weixin/mac/mac-release.xml' | grep -o '<sparkle:shortVersionString>[^<]*' | head -1 | cut -d'>' -f2)
     downloadURL=$(curl -fsL 'https://dldir1.qq.com/weixin/mac/mac-release.xml' | grep '<enclosure' | head -1 | grep -o 'url="[^"]*"' | cut -d'"' -f2)
     expectedTeamID="5A4RE8SF68"
@@ -14552,9 +14603,9 @@ zulujdk17)
     type="pkgInDmg"
     packageID="com.azulsystems.zulu.17"
     if [[ $(arch) == "arm64" ]]; then
-        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=17&os=macos&arch=arm&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
+        downloadURL=$(getJSONValue "$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=17&os=macos&arch=arm&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1")" "[0].download_url")
     else
-        downloadURL=$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=17&os=macos&arch=x86&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1" | plutil -extract 0.download_url raw -)
+        downloadURL=$(getJSONValue "$(curl -fsL "https://api.azul.com/metadata/v1/zulu/packages/?java_version=17&os=macos&arch=x86&archive_type=dmg&java_package_type=jdk&javafx_bundled=false&release_status=ga&availability_type=CA&page_size=1")" "[0].download_url")
     fi
     appNewVersion=$(echo "$downloadURL" | sed -E 's|.*/zulu([0-9]+\.[0-9]+)\.([0-9]+)-ca-jdk17.*|\1+\2|')
     expectedTeamID="TDTHCUPYFR"
