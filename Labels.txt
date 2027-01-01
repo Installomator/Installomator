@@ -302,6 +302,7 @@ daisydisk
 dangerzone
 darktable
 daruma
+davinciresolvestudio
 daylite
 dbeaverce
 dbeaverteam
@@ -926,6 +927,7 @@ onscreencontrol
 onyx
 opencode
 opencodedesktop
+opencodedesktop
 openeid
 openlens
 openrefine
@@ -964,6 +966,8 @@ pcoipclient
 pdfcraft
 pdfexpert
 pdfsam
+pdfsqueezer
+pearcleaner
 perimeter81
 pgadmin4
 phoenixcode
@@ -1267,6 +1271,7 @@ ticktick
 tidal
 tigervnc
 timelymemory
+tldv
 todoist
 toggltrack
 tom4aconverter
@@ -1296,6 +1301,7 @@ trint
 tropy
 tunnelbear
 tunnelblick
+tunnelblickstable
 tuple
 twingate
 typeface
@@ -1406,6 +1412,7 @@ zenbrowser
 zeplin
 zerotier
 zettlr
+zipic
 zoapiclient
 zohoworkdrive
 zohoworkdrivegenie

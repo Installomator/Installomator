@@ -353,7 +353,7 @@ if [[ $(/usr/bin/arch) == "arm64" ]]; then
     fi
 fi
 VERSION="10.10"
-VERSIONDATE="2026-12-31"
+VERSIONDATE="2027-01-01"
 
 # MARK: Functions
 
@@ -934,6 +934,7 @@ installAppWithPath() { # $1: path to app to install in $targetDir $2: path to fo
     elif [[ ! -z $CLIInstaller ]]; then
         mountname=$(dirname $appPath)
         printlog "CLIInstaller exists, running installer command $mountname/$CLIInstaller $CLIArguments" INFO
+        updateDialog "wait" "Installing..."
 
         CLIoutput=$("$mountname/$CLIInstaller" "${CLIArguments[@]}" 2>&1)
         CLIstatus=$(echo $?)
@@ -2008,7 +2009,7 @@ altserver)
     name="AltServer"
     type="zip"
     downloadURL="https://cdn.altstore.io/file/altstore/altserver.zip"
-    appNewVersion=""
+    appNewVersion=$(curl -fsL "https://altstore.io/altserver/sparkle-macos.xml" | grep -oE 'sparkle:shortVersionString="[^"]+"' | head -1 | cut -d '"' -f 2)
     expectedTeamID="6XVY5G3U44"
     ;;
 alttab)
@@ -3126,7 +3127,7 @@ boop)
 boxdrive)
     name="Box"
     type="pkg"
-    jsonFeed=$(curl -fsL "https://cdn07.boxcdn.net/Autoupdate6.json")
+    jsonFeed=$(curl -fsL "https://cdn07.boxcdn.net/Autoupdate8.json")
     macDetails=$(getJSONValue "$jsonFeed" "mac.enterprise")
     appNewVersion=$(getJSONValue "$macDetails" "version")
     downloadURL=$(getJSONValue "$macDetails" '["download-url"]')
@@ -3844,9 +3845,10 @@ cherryaudiowurlybird140b)
 chromeremotedesktop)
     name="chromeremotedesktop"
     type="pkgInDmg"
-    packageID="com.google.pkg.ChromeRemoteDesktopHost"
-    downloadURL="https://dl.google.com/chrome-remote-desktop/chromeremotedesktop.dmg"
-    appNewVersion=""
+    chromeRemoteDesktopFeed=$(curl -fsL "https://clients2.google.com/service/update2/crx?x=id%3Dcom.google.chrome_remote_desktop%26v%3D1.0.0.0%26uc")
+    downloadURL=$(echo "$chromeRemoteDesktopFeed" | xpath '(//@codebase)[1]' 2>/dev/null | cut -d '"' -f2 | sed 's|^http:|https:|')
+    appNewVersion=$(echo "$downloadURL" | sed -nE 's|.*/ChromeRemoteDesktopHost-([0-9.]+)\.dmg$|\1|p')
+    appCustomVersion(){ defaults read "/Library/PrivilegedHelperTools/ChromeRemoteDesktopHost.app/Contents/Info.plist" CFBundleVersion 2>/dev/null; }
     expectedTeamID="EQHXZ8M8AV"
     ;;
 chronoagent)
@@ -4330,9 +4332,9 @@ cryptomator)
     name="Cryptomator"
     type="dmg"
     if [[ $(arch) == "arm64" ]]; then
-        downloadURL="$(curl -fs "https://cryptomator.org/downloads/mac-arm64/thanks/" | grep -oE -m1 "https://github.com/cryptomator/cryptomator/releases/download/[0-9.]+/.*-arm64.dmg" | cut -d " " -f1)"
+        downloadURL="$(curl -fs "https://cryptomator.org/downloads/mac-arm64/thanks/" | grep -oE "https://github\.com/cryptomator/cryptomator/releases/download/[0-9.]+/Cryptomator-[0-9.]+-arm64\.dmg" | head -1)"
     elif [[ $(arch) == "i386" ]]; then
-        downloadURL="$(curl -fs "https://cryptomator.org/downloads/mac/thanks/" | grep -oE "https://github.com/cryptomator/cryptomator/releases/download/[0-9.]+/.*-x64.dmg" | head -1)"
+        downloadURL="$(curl -fs "https://cryptomator.org/downloads/mac/thanks/" | grep -oE "https://github\.com/cryptomator/cryptomator/releases/download/[0-9.]+/Cryptomator-[0-9.]+-x64\.dmg" | head -1)"
     fi
     appNewVersion=$(echo "${downloadURL}" | awk -F'/' '{ print $(NF-1) }')
     expectedTeamID="YZQJQUHA3L"
@@ -4392,7 +4394,7 @@ daisydisk)
     name="DaisyDisk"
     type="zip"
     downloadURL="https://daisydiskapp.com/downloads/DaisyDisk.zip"
-    appNewVersion=$( curl -fs 'https://daisydiskapp.com/downloads/appcastReleaseNotes.php?appEdition=Standard' | grep Version | head -1 | sed -E 's/.*Version ([0-9.]*).*/\1/g' )
+    appNewVersion=$(curl -fs https://daisydiskapp.com/downloads/appcastFeed.php | grep -o 'sparkle:shortVersionString="[^"]*"' | head -1 | cut -d '"' -f 2)
     expectedTeamID="4CBU3JHV97"
     ;;
 dangerzone)
@@ -4418,7 +4420,7 @@ daruma)
 	appNewVersion="$(curl -fs https://delivery.kadomaru.app/daruma/appcast.xml | xpath 'string(//item[1]/sparkle:shortVersionString')"
 	expectedTeamID="TRLMQKJQ97"
 	;;
-davinciresolvestudio | \
+davinciresolvestudio|\
 blackmagicdavinciresolvestudio)
     name="DaVinci Resolve Studio"
     appName="DaVinci Resolve/DaVinci Resolve.app"
@@ -4584,7 +4586,7 @@ desktoppr)
     type="pkg"
     packageID="com.scriptingosx.desktoppr"
     downloadURL=$(downloadURLFromGit "scriptingosx" "desktoppr")
-    appNewVersion=$(versionFromGit "scriptingosx" "desktoppr")
+    appNewVersion=$(sed -nE 's#.*/desktoppr-([0-9]+(\.[0-9]+)*(-[0-9]+)?)\.pkg$#\1#p' <<< "$downloadURL")
     expectedTeamID="JME5BW3F3R"
     blockingProcesses=( NONE )
     ;;
@@ -7634,15 +7636,13 @@ jumper)
 jupyterlab)
     name="JupyterLab"
     type="dmg"
-    if [[ $(arch) == arm64 ]]; then
+    if [[ $(arch) == "arm64" ]]; then
         archiveName="JupyterLab-Setup-macOS-arm64.dmg"
-		downloadURL="$(downloadURLFromGit jupyterlab jupyterlab-desktop)"
-		appNewVersion="$(versionFromGit jupyterlab jupyterlab-desktop)"
-	elif [[ $(arch) == i386 ]]; then
-		archiveName="JupyterLab-Setup-macOS-x64.dmg"
-		downloadURL="$(downloadURLFromGit jupyterlab jupyterlab-desktop)"
-		appNewVersion="$(versionFromGit jupyterlab jupyterlab-desktop)"
- 	fi
+    else
+        archiveName="JupyterLab-Setup-macOS-x64.dmg"
+    fi
+    downloadURL="$(downloadURLFromGit jupyterlab jupyterlab-desktop)"
+    appNewVersion="$(curl -fsL "https://github.com/jupyterlab/jupyterlab-desktop/releases/latest/download/latest.yml" | awk '/^version:/ { print $2 }')"
     expectedTeamID="2YJ64GUAVW"
     ;;
 kage)
@@ -9823,7 +9823,7 @@ networksharemounter)
 nextcloud)
     name="Nextcloud"
     type="pkg"
-    archiveName="Nextcloud-[0-9.]+\.pkg"
+    archiveName="Nextcloud-[0-9.]*\.pkg"
     downloadURL=$(downloadURLFromGit nextcloud-releases desktop)
     appNewVersion=$(versionFromGit nextcloud-releases desktop)
     expectedTeamID="NKUJUXUJ3B"
@@ -10200,7 +10200,8 @@ onyx)
     appNewVersion=$(curl -fs https://www.titanium-software.fr/en/onyx.html | sed -nE "s/.*OnyX ([0-9]+([.][0-9]+)+) for macOS [A-Za-z ]+ ${osVersion}[^0-9].*/\\1/p" | head -1)
     expectedTeamID="T49MRBL8UL"
     ;;
-opencode)
+opencode|\
+opencodedesktop)
     name="OpenCode"
     type="dmg"
     if [[ "$(arch)" == "arm64" ]]; then
@@ -10575,6 +10576,24 @@ pdfsam)
     appNewVersion=$(versionFromGit torakiki pdfsam)
     expectedTeamID="8XM3GHX436"
     ;;
+pdfsqueezer)
+    name="PDF Squeezer"
+    type="dmg"
+    downloadURL="https://www.witt-software.com/downloads/pdfsqueezer/PDF%20Squeezer.dmg"
+    for pdfsqueezerMajor in 5 4; do
+        appNewVersion=$(curl -fs "https://www.witt-software.com/downloads/pdfsqueezer/pdfsq${pdfsqueezerMajor}-appcast.xml" | xpath '(//rss/channel/item/enclosure/@sparkle:shortVersionString)[1]' 2>/dev/null | cut -d '"' -f2)
+        [[ -n "$appNewVersion" ]] && break
+    done
+    expectedTeamID="GH2Y99U35Z"
+    ;;
+pearcleaner)
+    name="Pearcleaner"
+    type="zip"
+    archiveName="Pearcleaner.zip"
+    downloadURL="$(downloadURLFromGit alienator88 Pearcleaner)"
+    appNewVersion="$(versionFromGit alienator88 Pearcleaner)"
+    expectedTeamID="BK8443AXLU"
+    ;;
 pgadmin4)
     name="pgAdmin 4"
     type="dmg"
@@ -10667,7 +10686,7 @@ plexmediaserver)
     plexDetails="$(curl -fs "https://plex.tv/api/downloads/5.json")"
     appNewVersion="$(cut -d'-' -f1 <<< "$(getJSONValue "$plexDetails" "computer.MacOS.version")")"
     downloadURL=$(getJSONValue "$plexDetails" "computer.MacOS.releases[0].url")
-    versionKey="CFBundleShortVersionString"
+    versionKey="CFBundleVersion"
     expectedTeamID="K4QJ56KR4A"
     ;;
 plisteditpro)
@@ -10989,8 +11008,6 @@ prusaslicer)
     type="dmg"
     downloadURL=$(downloadURLFromGit prusa3d PrusaSlicer)
     appNewVersion="PrusaSlicer-$(versionFromGit prusa3d PrusaSlicer)"
-    folderName="Original Prusa Drivers"
-    appName="${folderName}/PrusaSlicer.app"
     versionKey="CFBundleVersion"
     expectedTeamID="DKPB65N43Z"
     ;;
@@ -11576,9 +11593,13 @@ rstudio)
 rustdesk)
     name="RustDesk"
     type="dmg"
+    if [[ $(arch) == "arm64" ]]; then
+        archiveName="rustdesk-[0-9.]*-aarch64.dmg"
+    else
+        archiveName="rustdesk-[0-9.]*-x86_64.dmg"
+    fi
     downloadURL=$(downloadURLFromGit rustdesk rustdesk)
     appNewVersion=$(versionFromGit rustdesk rustdesk)
-    archiveName="rustesk-$appNewVersion.dmg"
     expectedTeamID="HZF9JMC8YN"
     ;;
 safeexambrowser)
@@ -11646,11 +11667,12 @@ scenebuilder)
     name="SceneBuilder"
     type="dmg"
     if [[ $(arch) == "arm64" ]]; then
-        downloadURL=$(curl -sfL "https://gluonhq.com/products/scene-builder/" | xmllint --html --format - 2>/dev/null | grep -v 'RC' | grep -o "https://.*SceneBuilder.*aarch64.dmg")
-    elif [[ $(arch) == "i386" ]]; then
-        downloadURL=$(curl -sfL "https://gluonhq.com/products/scene-builder/" | xmllint --html --format - 2>/dev/null | grep -v 'RC' | grep -o "https://.*SceneBuilder.*amd64.dmg")
+        downloadURL=$(downloadURLFromGit gluonhq scenebuilder)
+        appNewVersion=$(versionFromGit gluonhq scenebuilder)
+    else
+        printlog "SceneBuilder 27 and later requires an Apple silicon Mac." ERROR
+        cleanupAndExit 95 "SceneBuilder requires Apple silicon" ERROR
     fi
-    appNewVersion=$( echo "${downloadURL}" | sed -E 's/.*\/[a-zA-Z]*-([0-9.]*)-.*/\1/g' )
     expectedTeamID="S7ZR395D8U"
     ;;
 scmenu)
@@ -12254,10 +12276,11 @@ sonobus)
     ;;
 sonos|\
 sonoss1)
-    # credit: Erik Stam (@erikstam)
     name="Sonos S1 Controller"
     type="dmg"
-    downloadURL="https://www.sonos.com/redir/controller_software_mac"
+    downloadURL=$(curl -fsIL -o /dev/null -w '%{url_effective}' "https://www.sonos.com/redir/controller_software_mac")
+    appNewVersion=$(printf '%s\n' "$downloadURL" | sed -nE 's|.*/Sonos_([0-9]+[.][0-9]+)-([0-9]+)[.]dmg$|\1.\2|p')
+    versionKey="CFBundleVersion"
     expectedTeamID="2G4LW83Q3E"
     ;;
 sonoss2)
@@ -12317,7 +12340,7 @@ splashtopbusiness)
     name="Splashtop Business"
     type="pkgInDmg"
     splashtopbusinessVersions=$(curl -fsL "https://www.splashtop.com/wp-content/themes/responsive/downloadx.php?product=stb&platform=mac-client")
-    downloadURL=$(curl -Ls -w %{url_effective} -o /dev/null $(getJSONValue "$splashtopbusinessVersions" "url"))
+    downloadURL=$(curl -fLs -r 0-0 -w %{url_effective} -o /dev/null $(getJSONValue "$splashtopbusinessVersions" "url"))
     appNewVersion="${${downloadURL#*INSTALLER_v}%*.dmg}"
     expectedTeamID="CPQQ3AW49Y"
     ;;
@@ -12401,7 +12424,7 @@ sshfs)
     packageID="io.macfuse.installer.components.sshfs"
     downloadURL="$(downloadURLFromGit libfuse sshfs)"
     appNewVersion="$(versionFromGit libfuse sshfs)"
-    expectedTeamID="3T5GSNBU6W"
+    expectedTeamID="P8XNR2J2DW"
     ;;
 stackfield)
     name="Stackfield"
@@ -12611,8 +12634,12 @@ superlogicalrex)
 superwhisper)
     name="superwhisper"
     type="dmg"
-    downloadURL="https://builds.superwhisper.com/latest/superwhisper.dmg"
-    sparkleFeed=$(curl -fsL "https://superwhisper.com/appcast.xml")
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL="https://builds.superwhisper.com/latest/superwhisper.dmg"
+    elif [[ $(arch) == "i386" ]]; then
+        downloadURL="https://builds.superwhisper.com/latest/superwhisper-intel.dmg"
+    fi
+    sparkleFeed=$(curl -fsL "https://builds.superwhisper.com/appcast-v2.xml")
     appNewVersion=$(echo $sparkleFeed | xpath 'string(//rss/channel/item[1]/sparkle:version)' 2>/dev/null)
     expectedTeamID="XDP69BYUP9"
     ;;
@@ -12894,12 +12921,11 @@ taskpaper)
     ;;
 teamviewer)
     name="TeamViewer"
-    type="pkgInDmg"
-    versionKey="CFBundleShortVersionString"
-    pkgName="Install TeamViewer.app/Contents/Resources/Install TeamViewer.pkg"
-    teamViewerDownloadData=$(curl -fsL "https://www.teamviewer.com/en/download/macos/" | tr "<" "\n<" | grep "cmp-smartdownloadbutton__wrapper" | grep "TeamViewer full client" | sed -E 's/.*data-json="([^"]*)".*/\1/;s/&quot;/"/g;s/&amp;/\&/g')
-    downloadURL=$(getJSONValue "$teamViewerDownloadData" "data[0].downloadLink")
-    appNewVersion=$(getJSONValue "$teamViewerDownloadData" "data[0].versionNumber")
+    packageID="com.teamviewer.teamviewer"
+    type="pkg"
+    teamViewerFeed=$(curl -fsL "https://download.teamviewer.com/download/update/macupdates.xml?lang=en&version=15.00.0&os=macos&osversion=27.0&type=1&channel=1")
+    downloadURL=$(echo "$teamViewerFeed" | xpath 'string((//rss/channel/item/enclosure[@teamviewer:module="full"][@teamviewer:kind="pkg"])[1]/@url)' 2>/dev/null)
+    appNewVersion=$(echo "$teamViewerFeed" | xpath 'string((//rss/channel/item/enclosure[@teamviewer:module="full"][@teamviewer:kind="pkg"])[1]/@sparkle:version)' 2>/dev/null)
     expectedTeamID="H7UGFBUGV6"
     ;;
 teamviewerhost)
@@ -13061,7 +13087,7 @@ texshop)
 textexpander)
     name="TextExpander"
     type="dmg"
-    downloadURL="$(curl -s -L -w "%{url_effective}\n" -o /dev/null "https://rest-prod.tenet.textexpander.com/download?platform=macos")"
+    downloadURL=$(curl -fs -o /dev/null -w "%{redirect_url}" "https://rest-prod.tenet.textexpander.com/download?platform=macos")
     appNewVersion=$( echo "$downloadURL" | sed -n 's/.*TextExpander_\([0-9.]*\).dmg/\1/p' | grep -oE '[0-9.]+' )
     expectedTeamID="7PKJ6G4DXL"
     ;;
@@ -13230,6 +13256,18 @@ timelymemory)
     downloadURL="https://memory.timelyapp.com/download/mac"
     appNewVersion="$(curl -fsIL ${downloadURL} | grep -i ^location | cut -d "/" -f6)"
     expectedTeamID="NGR7G7F269"
+    ;;
+tldv)
+    name="tldv"
+    type="dmg"
+    tldvFeed=$(curl -fs "https://releases.tldv.io/latest-mac.yml")
+    appNewVersion=$(echo "$tldvFeed" | awk '/^version:/ {print $2; exit}')
+    if [[ $(arch) == "arm64" ]]; then
+        downloadURL="https://releases.tldv.io/$(echo "$tldvFeed" | awk '/url:/ && /arm64/ && /\.dmg$/ {print $3; exit}')"
+    else
+        downloadURL="https://releases.tldv.io/$(echo "$tldvFeed" | awk '/url:/ && !/arm64/ && /\.dmg$/ {print $3; exit}')"
+    fi
+    expectedTeamID="WDASY37SGG"
     ;;
 todoist)
     name="Todoist"
@@ -13536,6 +13574,16 @@ tunnelblick)
     CLIArguments="259"
     expectedTeamID="Z2SG5H3HC8"
     ;;
+tunnelblickstable)
+    name="Tunnelblick"
+    type="dmg"
+    tunnelblickJSON=$(curl -fsL "https://api.github.com/repos/Tunnelblick/Tunnelblick/releases/latest")
+    appNewVersion=$(getJSONValue "$tunnelblickJSON" "name" | sed 's/^Tunnelblick //')
+    downloadURL="$(downloadURLFromGit Tunnelblick Tunnelblick)"
+    CLIInstaller="/Tunnelblick.app/Contents/Resources/installer"
+    CLIArguments="259"
+    expectedTeamID="Z2SG5H3HC8"
+    ;;
 tuple)
     name="Tuple"
     type="zip"
@@ -13696,8 +13744,9 @@ utiluti)
 utm)
     name="UTM"
     type="dmg"
-    downloadURL=$(downloadURLFromGit utmapp UTM )
-    appNewVersion=$(versionFromGit utmapp UTM )
+    downloadURL=$(downloadURLFromGit utmapp UTM)
+    appNewVersion=$(curl -fsSL "https://raw.githubusercontent.com/utmapp/UTM/${downloadURL:h:t}/Build.xcconfig" | awk '$1 == "CURRENT_PROJECT_VERSION" && $2 == "=" && $3 ~ /^[0-9]+$/ {print $3}')
+    versionKey="CFBundleVersion"
     expectedTeamID="WDNLXAD4W8"
     ;;
 uviportal)
@@ -13952,10 +14001,14 @@ vpntracker365)
 vscodium)
     name="VSCodium"
     type="dmg"
+    if [[ $(arch) == "arm64" ]]; then
+        archiveName="VSCodium.arm64.[0-9.]*.dmg"
+    elif [[ $(arch) == "i386" ]]; then
+        archiveName="VSCodium.x64.[0-9.]*.dmg"
+    fi
     downloadURL="$(downloadURLFromGit VSCodium vscodium)"
     appNewVersion="$(versionFromGit VSCodium vscodium)"
     expectedTeamID="VC39D2VNQ7"
-    blockingProcesses=( Electron )
     ;;
 vuescan|\
 vuescanuni|\
@@ -14442,6 +14495,14 @@ zettlr)
     fi
     downloadURL="$(downloadURLFromGit Zettlr Zettlr)"
     expectedTeamID="QS52BN8W68"
+    ;;
+zipic)
+    name="Zipic"
+    type="dmg"
+    zipicFeed=$(curl -fs "https://releases.5km.tech/zipic/appcast.xml")
+    appNewVersion=$(echo "$zipicFeed" | xpath '(//rss/channel/item/sparkle:shortVersionString)[1]' 2>/dev/null | cut -d ">" -f2 | cut -d "<" -f1)
+    downloadURL=$(echo "$zipicFeed" | xpath '(//rss/channel/item/enclosure/@url)[1]' 2>/dev/null | cut -d '"' -f2)
+    expectedTeamID="SS9NT29VA7"
     ;;
 zoapiclient)
 	name="Zoapi Client"
