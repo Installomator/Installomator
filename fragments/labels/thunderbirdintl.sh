@@ -1,4 +1,5 @@
-thunderbird_intl)
+thunderbird_intl|\
+thunderbirdintl)
     name="Thunderbird"
     type="dmg"
     userLanguage=$(unzip -p "/Applications/${name}.app/Contents/Resources/omni.ja" default.locale 2>/dev/null | head -1)
