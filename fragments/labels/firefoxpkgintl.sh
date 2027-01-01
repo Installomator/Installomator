@@ -1,4 +1,5 @@
-firefoxpkg_intl)
+firefoxpkg_intl|\
+firefoxpkgintl)
     name="Firefox"
     type="pkg"
     userLanguage=$(runAsUser defaults read .GlobalPreferences AppleLocale | cut -d "@" -f 1 | tr '_' '-')
