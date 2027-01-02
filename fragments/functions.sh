@@ -915,7 +915,6 @@ finishing() {
     printlog "Finishing..."
 
     sleep 3 # wait a moment to let spotlight catch up
-    getAppVersion
 
     if [[ -z $appNewVersion ]]; then
         message="Installed $name"
