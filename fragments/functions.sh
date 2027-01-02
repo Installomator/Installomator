@@ -211,7 +211,7 @@ xpath() {
 		# alternative: switch to xmllint (which is not perl)
 		#xmllint --xpath $@ -
 	else
-		/usr/bin/xpath -q $@
+		/usr/bin/xpath $@
 	fi
 }
 
