@@ -36,6 +36,12 @@ currentUser=$(stat -f "%Su" /dev/console)
 
 # MARK: Functions
 
+# Labels call helpers from Installomator itself (downloadURLFromGit, versionFromGit,
+# xpath, getJSONValue), so use the current ones instead of keeping copies here.
+source "$fragments_dir/functions.sh"
+autoload is-at-least
+installedOSversion=$(sw_vers -productVersion)
+
 printlog(){
     echo "$1"
 }
@@ -47,53 +53,23 @@ runAsUser() {
     fi
 }
 
-# will get the latest release download from a github repo
-downloadURLFromGit() { # $1 git user name, $2 git repo name
-    gitusername=${1?:"no git user name"}
-    gitreponame=${2?:"no git repo name"}
-
-    if [[ $type == "pkgInDmg" ]]; then
-        filetype="dmg"
-    elif [[ $type == "pkgInZip" ]]; then
-        filetype="zip"
-    else
-        filetype=$type
-    fi
-
-    #githubPart="$gitusername/$gitreponame/releases/download"
-    #echo "$githubPart"
-    #downloadURL="https://github.com/$gitusername/$gitreponame/releases/latest"
-    if [ -n "$archiveName" ]; then
-        downloadURL=https://github.com$(curl -sfL "https://github.com/$gitusername/$gitreponame/releases/latest" | tr '"' "\n" | grep -i "^/.*\/releases\/download\/.*$archiveName" | head -1)
-    else
-        downloadURL=https://github.com$(curl -sfL "https://github.com/$gitusername/$gitreponame/releases/latest" | tr '"' "\n" | grep -i "^/.*\/releases\/download\/.*\.$filetype" | head -1)
-    fi
-    echo "$downloadURL"
-    return 0
+# Installomator's version exits, which would end this script at the first label that stops on purpose
+# (Apple silicon only, unsupported macOS), so note the exit code and let the loop decide what to check.
+cleanupAndExit() {
+    echo "cleanupAndExit $1: $2" >&2
+    labelExit=$1
+    return $1
 }
 
-versionFromGit() { # $1 git user name, $2 git repo name
-    gitusername=${1?:"no git user name"}
-    gitreponame=${2?:"no git repo name"}
-
-    appNewVersion=$(curl -sLI "https://github.com/$gitusername/$gitreponame/releases/latest" | grep -i "^location" | tr "/" "\n" | tail -1 | sed 's/[^0-9\.]//g')
-    if [ -z "$appNewVersion" ]; then
-        printlog "could not retrieve version number for $gitusername/$gitreponame: $appNewVersion"
-        exit 9
-    else
-        echo "$appNewVersion"
-        return 0
-    fi
-}
-
-
-# Handling of differences in xpath between Catalina and Big Sur
-xpath() {
-    # the xpath tool changes in Big Sur and now requires the `-e` option
-    if [[ $(sw_vers -buildVersion) > "20A" ]]; then
-        /usr/bin/xpath -e $@
-    else
-        /usr/bin/xpath $@
+fileExtension() {
+    local name="${${1%%[?#]*}%/}"
+    name="${name##*/}"
+    if [[ "$name" == *.* ]]; then
+        name="${${name##*.}:l}"
+        if [[ "$name" == "tbz2" ]]; then
+            name="tbz"
+        fi
+        echo "$name"
     fi
 }
 
@@ -190,7 +166,7 @@ for fixedArch in i386 arm64; do
     # Loop through all labels
     for label in $allLabels; do
         echo "########## $label"
-        labelWarning=0; labelError=0; expectedExtension=""; URLextension=""
+        labelWarning=0; labelError=0; labelExit=""; expectedExtension=""; URLextension=""
         name=""; type=""; downloadURL=""; curlOptions=""; appNewVersion=""; expectedTeamID=""; blockingProcesses=""; updateTool=""; updateToolArguments=""; archiveName=""
 
         #caseLabel
@@ -229,39 +205,33 @@ for fixedArch in i386 arm64; do
                     echo "Version: $appNewVersion" ;
                 fi
             fi
-            if curl -sfL ${curlOptions} --output /dev/null -r 0-0 "$downloadURL" ; then
+            # Exit 89 is a label asking for an argument this script can't pass. Exit 95 on Intel is how
+            # Apple silicon only labels stop, and the arm64 round still checks them. Labels also call
+            # cleanupAndExit (95 included) when a lookup fails, so after any other exit the URL the label
+            # left is checked as before, and an empty or broken one is still an error.
+            if [[ -n "$labelExit" ]]; then
+                echo "${YELLOW}Label stops with exit code $labelExit on $fixedArch.${NC}"
+            fi
+            if [[ "$labelExit" == (0|89) || ( "$labelExit" == 95 && $fixedArch == i386 && ${archLabels[(Ie)$label]} -gt 0 ) ]]; then
+                echo "${YELLOW}The download is not checked on $fixedArch.${NC}"
+            elif URLheader=$( curl -sfL ${curlOptions} --output /dev/null -r 0-0 --dump-header - "$downloadURL" ); then
                 echo "${GREEN}OK: downloadURL works OK${NC}"
-                if [[ $(echo "$downloadURL" | sed -E 's/.*\.([a-zA-Z]*)\s*/\1/g' ) == "${expectedExtension}" ]]; then
+                if [[ $(fileExtension "$downloadURL") == "${expectedExtension}" ]]; then
                     echo "${GREEN}OK: download extension MATCH on ${expectedExtension}${NC}"
                 else
-                    if [[ $(echo "$downloadURL" | grep -io "github.com") != "github.com" ]]; then
-                        URLheader=$( curl -fsIL "$downloadURL" )
-                        if [[ "${URLheader}" != "" ]]; then
-                            URLlocation=$( echo "${URLheader}" | grep -i "^location" )
-                            URLfilename=$( echo "${URLheader}" | grep -i "filename=" )
-                            if [[ "${URLlocation}" != "" ]]; then
-                                URLextension=$( echo "${URLlocation}" | tail -1 | sed -E 's/.*\.([a-zA-Z]*)\s*/\1/g' | tr -d '\r\n' )
-                            else
-                                URLextension=$( echo "${URLfilename}" | tail -1 | sed -E 's/.*\.([a-zA-Z]*)\s*/\1/g' | tr -d '\r\n' )
-                            fi
-                            URLextension=${${URLextension:l}%%\?*}
-                            if [[ "${URLextension}" == "${expectedExtension}" ]]; then
-                                echo "${GREEN}OK: download extension MATCH on ${URLextension}${NC}"
-                            else
-                                echo "${RED}-> !! ERROR in download extension, expected ${expectedExtension}, but got ${URLextension}.${NC}"
-                                labelError=1
-                            fi
-                        else
-                            echo "no header provided from server."
-                        fi
+                    URLheader=${URLheader//$'\r'/}
+                    URLfilename=$( echo "${URLheader}" | grep -i "^content-disposition:.*filename" | tail -1 | sed -E 's/.*filename\*?=([^;]*).*/\1/' | tr -d '"' )
+                    URLlocation=$( echo "${URLheader}" | grep -i "^location:" | tail -1 | sed -E 's/^[^:]*:[[:space:]]*//' )
+                    if [[ "${URLfilename}" != "" ]]; then
+                        URLextension=$(fileExtension "${URLfilename##*\'}")
                     else
-                        githubPart="$(echo "$downloadURL" | cut -d "/" -f4-6)"
-                        if [[ "$(curl -fsL "$downloadURL" | grep -io "${githubPart}.*\.${expectedExtension}")" != "" ]]; then
-                            echo "${GREEN}OK: download extension MATCH on ${expectedExtension}${NC}"
-                        else
-                            echo "${RED}-> !! ERROR in download extension, expected ${expectedExtension}, but it was wrong${NC}"
-                            labelError=1
-                        fi
+                        URLextension=$(fileExtension "${URLlocation}")
+                    fi
+                    if [[ "${URLextension}" == "${expectedExtension}" ]]; then
+                        echo "${GREEN}OK: download extension MATCH on ${URLextension}${NC}"
+                    else
+                        echo "${RED}-> !! ERROR in download extension, expected ${expectedExtension}, but got ${URLextension}.${NC}"
+                        labelError=1
                     fi
                 fi
             else
