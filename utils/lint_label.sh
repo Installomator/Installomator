@@ -474,8 +474,12 @@ for f in "$@"; do
                 report("WARN", where[req[i], 1], req[i] " contains the version or a looked-up value, so an installed older version is not found; use a fixed name, or check that an update still finds the old app [changing-name]")
         if (count["blockingProcesses"] == 1 && unquote(value["blockingProcesses", 1]) ~ /^\([ ]*NONE[ ]*\)$/ && all_types_in(appless_types) && !("CLIInstaller" in seen))
             report("WARN", where["blockingProcesses", 1], "blockingProcesses=( NONE ) on a type=\"" last_type "\" label replaces the app while it is running; list its process, or remove the line to use the name [blocking-none]")
-        if (label ~ /[-_]/)
-            report("INFO", 1, "label name \"" label "\" contains - or _; leave them out of a new label name unless there is a good reason. Do not rename an existing label [label-name]")
+        # the file name is the main label name; old names with - or _ stay as aliases
+        base = FILE; sub(/^.*\//, "", base); sub(/\.sh$/, "", base)
+        if (base ~ /[-_]/) {
+            plain = base; gsub(/[-_]/, "", plain)
+            report("WARN", 1, "label name \"" base "\" contains - or _; name the label and file " plain " unless there is a good reason not to. For an existing label, keep " base " as an alternate name in the header [label-name]")
+        }
         print "##", errs, warns, label names
     }
     ' "$f")
