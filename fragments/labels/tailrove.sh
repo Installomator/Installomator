@@ -6,10 +6,7 @@ tailrove)
             cleanupAndExit 15 "TailRove requires macOS 14 or later." ERROR
         fi
         appNewVersion=$(versionFromGit TailRove TailRove)
-        if [[ ! $appNewVersion =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]]; then
-            cleanupAndExit 14 "Could not determine the latest TailRove version." ERROR
-        fi
-        downloadURL="https://github.com/TailRove/TailRove/releases/download/v${appNewVersion}/TailRove-${appNewVersion}-arm64-notarized.dmg"
+        downloadURL=$(archiveName="TailRove-.*-arm64-notarized[.]dmg" downloadURLFromGit TailRove TailRove)
     else
         printlog "TailRove is only compatible with Apple Silicon (arm64) Macs." ERROR
         cleanupAndExit 95 "TailRove requires Apple Silicon" ERROR
