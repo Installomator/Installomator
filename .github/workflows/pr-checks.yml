@@ -156,6 +156,6 @@ jobs:
 
           xargs -0 bash "$linter" -g < "$RUNNER_TEMP/labels.list" || exit 1
 
-      - name: Fail on unexpected files in fragments/labels
+      - name: Check for unexpected files in fragments/labels
         if: always() && steps.labels.outputs.invalid != '0'
         run: exit 1

@@ -7,8 +7,9 @@
 #        (::error / ::warning / ::notice) and require zsh for the syntax check
 #
 # Checks .editorconfig formatting (LF, final newline, no trailing whitespace,
-# 4-space indent, no tabs), label structure, required variables, and
-# commands/flags that are unavailable or unreliable on older supported macOS.
+# 4-space indent, no tabs), label structure, required variables, commands/flags
+# that are unavailable or unreliable on older supported macOS, lines that have
+# no effect, and likely mistakes such as fetching the same URL twice.
 # Exit status: 0 = no errors, 1 = at least one ERROR, 2 = usage.
 #
 # Levels: ERROR fails the check; WARN and INFO are reported for review.
@@ -97,11 +98,87 @@ for f in "$@"; do
         }
         return s
     }
+    function unquote(s) { gsub(/"/, "", s); gsub(SQ, "", s); return s }
+    # true when s expands the shell variable v ($v or ${v...})
+    function expands(s, v) { return s ~ ("\\$\\{?" v "([^A-Za-z0-9_]|$)") }
+    # true when any line of the label expands the shell variable v
+    function used(v,   i) { for (i = 1; i <= NR; i++) if (expands(lines[i], v)) return 1; return 0 }
+    # true when every type= value is in the space-separated list
+    function all_types_in(list,   i, n) {
+        for (i in types) { n++; if (index(list, " " types[i] " ") == 0) return 0 }
+        return n > 0
+    }
+    # true when lines a and b are in different branches of the same if or case
+    function exclusive(a, b,   pa, pb, na, nb, i, x, y) {
+        na = split(path[a], pa, "/"); nb = split(path[b], pb, "/")
+        for (i = 1; i <= na && i <= nb; i++) {
+            if (pa[i] == pb[i]) continue
+            split(pa[i], x, ":"); split(pb[i], y, ":")
+            return x[1] == y[1]
+        }
+        return 0
+    }
+    # Find the curl calls in s: cargs[i] is the argument text of call i,
+    # cpipe[i] is what its output is piped into ("" when it is not piped).
+    function find_curls(s,   i, c, q, depth) {
+        ncurl = 0
+        while (match(s, /(^|[ |;(`"])curl[ ]+/)) {
+            s = substr(s, RSTART + RLENGTH)
+            q = ""; depth = 0
+            for (i = 1; i <= length(s); i++) {
+                c = substr(s, i, 1)
+                if (c == "\\" && q != SQ) { i++; continue }
+                if (q != "") { if (c == q) q = ""; continue }
+                if (c == "\"" || c == SQ) q = c
+                else if (c == "(") depth++
+                else if (c == ")") { if (depth == 0) break; depth-- }
+                else if (c == "|" || c == ";" || c == "&") break
+            }
+            ncurl++
+            cargs[ncurl] = substr(s, 1, i - 1)
+            cpipe[ncurl] = (substr(s, i, 1) == "|" && substr(s, i + 1, 1) != "|") ? substr(s, i + 1) : ""
+        }
+    }
+    function is_head(a) { return a ~ /(^| )-[A-Za-z]*I[A-Za-z]*( |$)/ || a ~ /(^| )--head( |$)/ }
+    # The URL a curl call fetches, or $var@line when it is only known as a variable.
+    function curl_url(a,   v) {
+        a = " " a
+        gsub(/ (-[A-Za-z]*[HAeb]|--header|--user-agent|--referer|--cookie)[ ]*"[^"]*"/, " ", a)
+        gsub(" (-[A-Za-z]*[HAeb]|--header|--user-agent|--referer|--cookie)[ ]*" SQ "[^" SQ "]*" SQ, " ", a)
+        if (match(a, "https?://[^ \"" SQ ")|<>]*")) return substr(a, RSTART, RLENGTH)
+        if (match(a, / "?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?"?( |$)/)) {
+            v = substr(a, RSTART, RLENGTH); gsub(/[^A-Za-z0-9_]/, "", v)
+            return (v in literal) ? literal[v] : "$" v "@" seen[v]
+        }
+        return ""
+    }
+    # The structured format a URL returns, judged by its path; "" when unknown.
+    function url_format(u) {
+        sub(/[?#].*/, "", u); u = tolower(u)
+        if (u ~ /\.json$/ || u ~ /^https:\/\/api\.github\.com\/repos\//) return "JSON"
+        if (u ~ /\.plist$/) return "plist"
+        if (u ~ /\.(xml|rss|appcast)$/ || u ~ /\/appcast$/) return "XML"
+        return ""
+    }
+    function report_parse(fmt) {
+        if (parse_line == NR) return
+        parse_line = NR
+        report("WARN", NR, fmt " parsed with text tools, which breaks when the vendor reformats it; use " parser[fmt] " if it can do the lookup [structured-data]")
+    }
     BEGIN {
         errs = 0; warns = 0; in_header = 1; header_done = 0; label = ""
         valid_types = " dmg pkg zip tbz bz2 pkgInDmg pkgInZip appInDmgInZip pkgInDmgInZip updateronly "
         appless_types = " dmg zip tbz bz2 appInDmgInZip "
-        git_line = 0; archive_after_git = 0
+        pkgname_types = " pkgInDmg pkgInZip appInDmgInZip pkgInDmgInZip "
+        parser["JSON"] = "getJSONValue \"$json\" \"key.path\""
+        parser["XML"] = "xpath"
+        parser["plist"] = "/usr/libexec/PlistBuddy -c \"Print :Key\" /dev/stdin <<< \"$plist\""
+        text_tools = "[ ]*(/usr/bin/)?(grep|egrep|sed|awk|tr|cut)[ ]"
+        # exit codes a label may use, from the Installomator-Exit-Codes wiki page;
+        # the other codes on that page are returned by Installomator itself
+        label_codes = " 0 14 15 50 75 89 95 "
+        n = split("name type downloadURL appNewVersion expectedTeamID versionKey appName archiveName targetDir folderName blockingProcesses pkgName packageID curlOptions updateTool updateToolArguments updateToolRunAsCurrentUser updateToolLog updateToolLogDateFormat installerTool CLIInstaller CLIArguments", known, " ")
+        for (i = 1; i <= n; i++) proper[tolower(known[i])] = known[i]
     }
     {
         raw = $0
@@ -166,11 +243,32 @@ for f in "$@"; do
         if (code != trimmed)
             report("WARN", NR, "comment at the end of the line; labels do not carry comments, to keep Installomator.sh short [comments]")
 
+        # branch tracking: path[] records which if/case branches a line is in
+        if (bdepth > 0 && bkind[bdepth] == "if" && code ~ /^(elif|else)([ ;]|$)/) barm[bdepth]++
+        path[NR] = ""
+        for (i = 1; i <= bdepth; i++) path[NR] = path[NR] bid[i] ":" barm[i] "/"
+        if (code ~ /^if[ ]/ && code !~ /[; ]fi[ ;]*$/) { bdepth++; bkind[bdepth] = "if"; bid[bdepth] = ++blocks; barm[bdepth] = 1 }
+        else if (code ~ /^case[ ].*[ ]in[ ]*$/) { bdepth++; bkind[bdepth] = "case"; bid[bdepth] = ++blocks; barm[bdepth] = 1 }
+        else if (bdepth > 0 && bkind[bdepth] == "if" && code ~ /^fi([ ;]|$)/) bdepth--
+        else if (bdepth > 0 && bkind[bdepth] == "case" && code ~ /^esac([ ;]|$)/) bdepth--
+        else if (bdepth > 0 && bkind[bdepth] == "case" && code ~ /;;[ ]*$/) barm[bdepth]++
+
+        # variables also set in the middle of a line or by read; rules that need
+        # to know every value of a variable skip these
+        for (i in proper) if (code ~ ("([ ;(]|[{]:=)" proper[i] "=") || code ~ ("(^|[ ;])read[ ].*" proper[i])) inline[proper[i]] = 1
+
         # assignments
         if (match(code, /^[A-Za-z_][A-Za-z0-9_]*(\+)?=/)) {
             var = substr(code, 1, RLENGTH - 1); sub(/\+$/, "", var)
-            val = substr(code, RLENGTH + 1)
+            val = substr(code, RLENGTH + 1); sub(/[ \t]+$/, "", val)
             seen[var] = NR
+            count[var]++; value[var, count[var]] = val; where[var, count[var]] = NR
+            delete literal[var]; delete saved[var]
+            if (val !~ /[$`(]/) literal[var] = unquote(val)
+            # looked_up: the value depends on the version or on something downloaded
+            if (val ~ /(^|[ |;(`"])curl[ ]|FromGit|getJSONValue/ || expands(val, "appNewVersion")) looked_up[var] = 1
+            else for (i in looked_up) if (expands(val, i)) { looked_up[var] = 1; break }
+            if ((tolower(var) in proper) && proper[tolower(var)] != var) wrong_case[var] = NR
             if (raw ~ /\\$/) {
                 if (var ~ /^(name|type|downloadURL|appNewVersion|expectedTeamID|archiveName|appName|packageID)$/)
                     report("ERROR", NR, var "= continues onto the next line with \\; put the whole assignment on one line [multiline-assignment]")
@@ -197,7 +295,6 @@ for f in "$@"; do
                 report("WARN", NR, var " must be an array: " var "=( \"item\" ... ) [array]")
             if (var ~ /^(updateToolArguments|CLIArguments)$/ && val !~ /^\(/)
                 report("INFO", NR, var " is usually an array: " var "=( ... ) [array]")
-            if (var == "archiveName" && git_line > 0) archive_after_git = NR
             if (var == "downloadURL" && val ~ /^"?http:\/\//)
                 report("WARN", NR, "downloadURL uses http://; use https:// if the vendor offers it [https]")
         }
@@ -206,7 +303,7 @@ for f in "$@"; do
             if (code !~ /\}[ ]*$/) report("WARN", NR, "write appCustomVersion as a one-line function: appCustomVersion(){ ... } [appcustomversion]")
         }
 
-        if (code ~ /downloadURLFromGit/ && git_line == 0) git_line = NR
+        if (code ~ /downloadURLFromGit/) git_line[++ngit] = NR
         # arm64-only if-blocks: need an else/elif unless downloadURL is also set outside the block
         if (code ~ /^if .*arch\)"?[ ]*==[ ]*"?arm64/ && code !~ /[; ]fi[ ;]*$/ && arm_line == 0) { arm_line = NR; in_arm = 1; arm_depth = 0 }
         else if (in_arm && code ~ /^if[ ]/) arm_depth++
@@ -265,6 +362,48 @@ for f in "$@"; do
             report("WARN", NR, "local only works inside a function; remove local here [local]")
         if (code ~ /(^|[ |;(])curl[ ]/ && code !~ /curl[^|]*(-[A-Za-z]*f[A-Za-z]*|--fail)([ ]|$)/)
             report("INFO", NR, "curl without -f/--fail treats an HTTP error page as content; add -f, e.g. curl -fsL [curl-fail]")
+
+        if (code ~ /(^|[ ;("])arch=|(^|[ ;])for arch in|(^|[ ;])read[ ].*arch/) arch_set = 1
+        if (!arch_line && expands(cmd, "arch")) arch_line = NR
+
+        if (match(cmd, /cleanupAndExit[ ]+[0-9]+/)) {
+            xc = substr(cmd, RSTART, RLENGTH); sub(/^.*[ ]/, "", xc)
+            if (index(label_codes, " " xc " ") == 0)
+                report("WARN", NR, "exit code " xc " is not one for labels; use 15 (macOS version not supported), 50 (bad response from the vendor feed), 14 (release not found), 75 (app is running), 89 (missing argument) or 95 (Apple Silicon only) [exit-code]")
+            else if (xc == "95" && tolower(code) !~ /silicon|arm64|architecture/)
+                report("WARN", NR, "exit code 95 means the app requires Apple Silicon; use 15 when the macOS version is not supported, or 50 or 14 when the version or URL lookup fails [exit-code]")
+        }
+
+        # ---- curl calls ----
+        if (code !~ /appCustomVersion/) {
+            find_curls(code)
+            parses = (code ~ /xpath|xmllint|PlistBuddy|plutil|getJSONValue|xmlns/)
+            for (i = 1; i <= ncurl; i++) {
+                url = curl_url(cargs[i]); fmt = url_format(url)
+                sends = (cargs[i] ~ /(^| )(-[A-Za-z]*[dFX]|--data[a-z-]*|--json|--form|--request)([ "]|$)/)
+                if (cargs[i] ~ /url_effective/ && cargs[i] ~ /\/dev\/null/ && !is_head(cargs[i]) && !sends && cargs[i] !~ /(^| )(-[A-Za-z]*r|--range)[ 0-9]/)
+                    report("WARN", NR, "this downloads the whole file only to read the final URL; add -I, or -r 0-0 if the server rejects HEAD requests [url-effective]")
+                if (fmt != "" && !is_head(cargs[i]) && !parses) {
+                    if (cpipe[i] ~ ("^" text_tools) && cpipe[i] ~ /(grep|sed|awk)[ ]/) report_parse(fmt)
+                    else if (cpipe[i] == "" && seen[var] == NR && val ~ /^"?\$\([ ]*curl[ ]/) saved[var] = fmt
+                }
+                if (url == "" || sends || index(url, "$(") > 0) continue
+                key = (is_head(cargs[i]) ? "HEAD " : "GET ") url
+                for (j = 1; j <= nfetch; j++) {
+                    if (fetch[j] != key || exclusive(fetch_line[j], NR)) continue
+                    if (fetch_line[j] == NR && code ~ /[; ]else[ ]/) continue
+                    if (dup_line != NR) report("WARN", NR, (fetch_line[j] == NR ? "fetches the same URL twice" : "fetches the same URL as line " fetch_line[j]) "; fetch it once into a variable and read both values from that [duplicate-fetch]")
+                    dup_line = NR
+                    break
+                }
+                fetch[++nfetch] = key; fetch_line[nfetch] = NR
+            }
+            if (!parses) for (i in saved) {
+                if (!expands(code, i)) continue
+                if (code ~ ("(echo|print|printf)[ ][^|]*\\$\\{?" i "\\}?\"?[ ]*\\|" text_tools) || code ~ ("(grep|egrep|sed|awk|tr|cut)[ ].*<<<[ ]*\"?\\$\\{?" i "\\}?"))
+                    report_parse(saved[i])
+            }
+        }
     }
     END {
         if (lastln == 0) { report("ERROR", 1, "file has no label body [label-body]"); print "##", errs, warns, label names; exit }
@@ -274,13 +413,69 @@ for f in "$@"; do
             report("WARN", NR, "blank line(s) after ;; - the file should end right after ;; and its newline [label-end]")
         split("name type downloadURL expectedTeamID", req, " ")
         for (i = 1; i <= 4; i++) if (!(req[i] in seen)) report("ERROR", 1, "required variable " req[i] " is not set [required]")
-        if (!("appNewVersion" in seen)) report("WARN", 1, "appNewVersion is not set; maintainers expect it, or a reason in the PR why the version cannot be determined [appnewversion]")
+        if (!("appNewVersion" in seen) && !inline["appNewVersion"]) report("WARN", 1, "appNewVersion is not set; maintainers expect it, or a reason in the PR why the version cannot be determined [appnewversion]")
         if (("packageID" in seen) && index(appless_types, " " last_type " ") > 0)
             report("WARN", seen["packageID"], "packageID is set on a type=\"" last_type "\" label; it is only needed for pkg installs that do not place an app in /Applications [packageid]")
         if (arm_line > 0 && !arm_other && !url_outside)
             report("ERROR", arm_line, "the arm64 branch has no else/elif, so Intel Macs are not handled; add an elif [[ $(arch) == \"i386\" ]] branch, or for Apple-Silicon-only apps: else cleanupAndExit 95 \"<App> requires Apple Silicon\" ERROR [arch]")
-        if (archive_after_git)
-            report("WARN", archive_after_git, "archiveName must be set before downloadURLFromGit, which uses it to pick the release file [archivename]")
+        # archiveName set after a downloadURLFromGit call that had none, and not
+        # picked up by a later call; only lines that can run together count
+        for (i = 1; i <= count["archiveName"]; i++) {
+            a = where["archiveName", i]; late = 0
+            for (j = 1; j <= ngit; j++) {
+                g = git_line[j]
+                if (exclusive(a, g)) continue
+                if (g > a) { late = 0; break }
+                had = 0
+                for (k = 1; k < i; k++) if (where["archiveName", k] < g && !exclusive(where["archiveName", k], g)) had = 1
+                if (!had) late = 1
+            }
+            if (late) report("WARN", a, "archiveName must be set before downloadURLFromGit, which uses it to pick the release file [archivename]")
+        }
+
+        # ---- lines that do nothing ----
+        if (count["name"] == 1 && !inline["name"]) nameval = unquote(value["name", 1])
+        if (count["blockingProcesses"] == 1 && nameval != "") {
+            b = value["blockingProcesses", 1]
+            if (b ~ /^\([ ]*("[^"]*"|[^ "]+)[ ]*\)$/) {
+                gsub(/^\([ ]*|[ ]*\)$/, "", b); b = unquote(b)
+                if (b == nameval || b == "$name" || b == "${name}")
+                    report("WARN", where["blockingProcesses", 1], "blockingProcesses only lists the label name, which is the default; remove the line [redundant]")
+            }
+        }
+        if (count["versionKey"] && !inline["versionKey"]) {
+            same = 1
+            for (i = 1; i <= count["versionKey"]; i++) if (unquote(value["versionKey", i]) != "CFBundleShortVersionString") same = 0
+            if (same) report("WARN", where["versionKey", 1], "versionKey is CFBundleShortVersionString by default; remove the line [redundant]")
+        }
+        if (count["appName"] == 1 && !inline["appName"] && nameval != "") {
+            b = unquote(value["appName", 1])
+            if (b == nameval ".app" || b == "$name.app" || b == "${name}.app")
+                report("WARN", where["appName", 1], "appName is name with .app added by default; remove the line [redundant]")
+        }
+        if (count["pkgName"] && !used("pkgName") && !all_types_in(pkgname_types) && all_types_in(valid_types)) {
+            reads = 0
+            for (i in types) if (index(pkgname_types, " " types[i] " ") > 0) reads = 1
+            if (!reads) report("WARN", where["pkgName", 1], "pkgName is not used for type=\"" last_type "\"; it names the pkg or dmg inside a dmg or zip, so remove the line [redundant]")
+        }
+        for (v in wrong_case)
+            if (!used(v)) report("WARN", wrong_case[v], v " is not a variable Installomator reads; variable names are case-sensitive, so use " proper[tolower(v)] " or remove the line [variable-case]")
+
+        # ---- likely mistakes ----
+        if (arch_line && !arch_set)
+            report("ERROR", arch_line, "$arch is never set, so this is always empty; use $(arch) [arch]")
+        if (count["appNewVersion"] && !inline["appNewVersion"]) {
+            same = 1
+            for (i = 1; i <= count["appNewVersion"]; i++) if (unquote(value["appNewVersion", i]) != "") same = 0
+            if (same) report("WARN", where["appNewVersion", 1], "appNewVersion is only ever empty; maintainers expect a version, or a reason in the PR why it cannot be determined [appnewversion]")
+        }
+        for (i = split("name appName", req, " "); i > 0; i--)
+            if (looked_up[req[i]])
+                report("WARN", where[req[i], 1], req[i] " contains the version or a looked-up value, so an installed older version is not found; use a fixed name, or check that an update still finds the old app [changing-name]")
+        if (count["blockingProcesses"] == 1 && unquote(value["blockingProcesses", 1]) ~ /^\([ ]*NONE[ ]*\)$/ && all_types_in(appless_types) && !("CLIInstaller" in seen))
+            report("WARN", where["blockingProcesses", 1], "blockingProcesses=( NONE ) on a type=\"" last_type "\" label replaces the app while it is running; list its process, or remove the line to use the name [blocking-none]")
+        if (label ~ /[-_]/)
+            report("INFO", 1, "label name \"" label "\" contains - or _; leave them out of a new label name unless there is a good reason. Do not rename an existing label [label-name]")
         print "##", errs, warns, label names
     }
     ' "$f")
