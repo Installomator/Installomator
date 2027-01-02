@@ -16,8 +16,9 @@ if [[ $# -eq 0 ]]; then
         #grep -E '^[a-z0-9\_-]*(\)|\|\\)$' "${labelFile}" | tr -d ')|\' | grep -v -E '^(broken.*|longversion|version|valuesfromarguments)$' | sort
         exit 0
     fi
-elif [[ $1 == "/" ]]; then
-    # jamf uses sends '/' as the first argument
+elif [[ $1 == /* ]]; then
+    # Jamf sends the target drive as the first argument: '/' by default,
+    # or another path such as /Applications when a policy sets one
     printlog "shifting arguments for Jamf" REQ
     shift 3
 fi
