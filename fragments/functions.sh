@@ -411,6 +411,15 @@ checkRunningProcesses() {
 
     done
 
+    # count again after the last pass, so a process that quit or was killed in that pass is not reported as still running
+    countedProcesses=0
+    for x in ${blockingProcesses}; do
+        if pgrep -xq "$x"; then
+            printlog "blocking process $x is still running"
+            countedProcesses=$((countedProcesses + 1))
+        fi
+    done
+
     if [[ $countedProcesses -ne 0 ]]; then
         cleanupAndExit 11 "could not quit all processes, aborting..." ERROR
     fi
