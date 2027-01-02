@@ -291,8 +291,8 @@ else
     fi
 
     # Trying to detect proxy or web filter on downloaded file
-    archiveSHA=$(shasum "$archiveName" | cut -w -f 1)
-    archiveSize=$(du -k "$archiveName" | cut -w -f 1)
+    archiveSHA=$(shasum "$archiveName" | awk '{print $1}')
+    archiveSize=$(du -k "$archiveName" | awk '{print $1}')
     archiveType=$(file "$archiveName" | cut -d ':' -f2 )
     printlog "Downloaded $archiveName – Type is $archiveType – SHA is $archiveSHA – Size is $archiveSize kB" INFO
 
